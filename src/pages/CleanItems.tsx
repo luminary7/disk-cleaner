@@ -23,6 +23,7 @@ import appCacheImg from '../assets/ui-kit/app-cache.webp';
 import systemCacheImg from '../assets/ui-kit/system-cache.webp';
 import largeFileImg from '../assets/ui-kit/large-file.webp';
 import DriveSelectModal from '../components/DriveSelectModal';
+import { formatSize } from '../shared/utils';
 
 const { Title, Text } = Typography;
 
@@ -41,13 +42,6 @@ const CATEGORY_IMAGES: Record<string, string> = {
   system: systemCacheImg,
   'large-file': largeFileImg,
 };
-
-function formatSize(bytes: number): string {
-  if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
-  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
-  if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' KB';
-  return bytes + ' B';
-}
 
 export default function CleanItems() {
   const [items, setItems] = useState<ScanItem[]>([]);

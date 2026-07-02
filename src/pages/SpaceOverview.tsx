@@ -16,6 +16,7 @@ import CloseCircleOutlined from '@ant-design/icons/CloseCircleOutlined';
 import gsap from 'gsap';
 import FloatingLines from '../components/FloatingLines';
 import DriveSelectModal from '../components/DriveSelectModal';
+import { formatSize, formatPercent } from '../shared/utils';
 import tempCacheImg from '../assets/ui-kit/temp-cache.webp';
 import browserCacheImg from '../assets/ui-kit/browser-cache.webp';
 import appCacheImg from '../assets/ui-kit/app-cache.webp';
@@ -103,18 +104,6 @@ const SAFETY_THEME: Record<ScanItem['safety'], { label: string; color: string; b
 
 function getCategoryTheme(category: string): CategoryTheme {
   return CATEGORY_THEME[category as ScanItem['category']] || FALLBACK_THEME;
-}
-
-function formatSize(bytes: number): string {
-  if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
-  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
-  if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' KB';
-  return bytes + ' B';
-}
-
-function formatPercent(value: number, total: number): string {
-  if (total <= 0) return '0%';
-  return `${((value / total) * 100).toFixed(2)}%`;
 }
 
 export default function SpaceOverview() {

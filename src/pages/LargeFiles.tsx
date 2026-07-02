@@ -29,15 +29,9 @@ import CloseCircleOutlined from '@ant-design/icons/CloseCircleOutlined';
 import largeFileImg from '../assets/ui-kit/large-file.webp';
 import type { ColumnsType } from 'antd/es/table';
 import DriveSelectModal from '../components/DriveSelectModal';
+import { formatSize } from '../shared/utils';
 
 const { Title, Text } = Typography;
-
-function formatSize(bytes: number): string {
-  if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
-  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
-  if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' KB';
-  return bytes + ' B';
-}
 
 // 文件扩展名 → 所属类别（缓存/数据/文档/安装包/视频/镜像/程序/代码/图片）
 const FILE_CATEGORIES = [

@@ -14,6 +14,7 @@ import CloseCircleOutlined from '@ant-design/icons/CloseCircleOutlined';
 import gsap from 'gsap';
 import ParticleBackground from '../components/ParticleBackground';
 import DriveSelectModal from '../components/DriveSelectModal';
+import { formatSize } from '../shared/utils';
 import logoImg from '../assets/bqb/red-face.webp';
 import scanStateImg from '../assets/ui-kit/scan-state.webp';
 import safeCleanImg from '../assets/ui-kit/safe-clean.webp';
@@ -24,13 +25,6 @@ const { Title, Text } = Typography;
 
 type Phase = 'idle' | 'scanning' | 'scan-done' | 'cleaning' | 'restoring' | 'clean-done' | 'error';
 const PAGE_SIZE = 50;
-
-function formatSize(bytes: number): string {
-  if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
-  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
-  if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' KB';
-  return bytes + ' B';
-}
 
 const CATEGORY_CONFIG: Record<string, { label: string; color: string }> = {
   temp: { label: '临时缓存', color: '#faad14' },
