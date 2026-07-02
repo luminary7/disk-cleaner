@@ -19,10 +19,40 @@ interface Release {
 
 const releases: Release[] = [
   {
+    version: 'v1.2.2',
+    date: '2026-07-02',
+    title: '代码清理小优化 & 使用体验提升',
+    isLatest: true,
+    sections: [
+      {
+        title: '🧹 代码清理 & 架构优化',
+        items: [
+          '抽取公共 `formatSize` / `formatPercent` 工具函数，消除 4 处重复定义',
+          '移除未使用的 `AppContext` 全局状态管理（所有页面各自管理状态）',
+          '抽取 `Phase` 类型到共享模块，消除 SimpleMode 和 ParticleBackground 类型重复',
+        ],
+      },
+      {
+        title: '🛡️ 误触防护增强',
+        items: [
+          '极简模式安全清理前增加**确认弹窗**，显示待清理数量和释放空间，防止误触',
+          'AI 助手关闭时增加**确认弹窗**，防止误触导致 API Key 丢失',
+        ],
+      },
+      {
+        title: '⚡ 使用体验优化',
+        items: [
+          '盘符选择弹窗增加**盘符列表缓存**，多次选盘不再重复加载',
+          'SettingsPage 和 App.tsx 相关清理',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.2.1',
     date: '2026-07-02',
     title: '自动更新上线 & 批量清理大幅提速',
-    isLatest: true,
+    isLatest: false,
     sections: [
       {
         title: '📥 自动更新',
