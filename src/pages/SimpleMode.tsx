@@ -270,6 +270,29 @@ export default function SimpleMode({ onSwitchToAdvanced }: Props) {
     if (!window.electronAPI) return;
     const items = allScanItems.filter(i => i.safety === 'safe');
     if (items.length === 0) return;
+
+    // 清理前确认弹窗
+    const totalSize = items.reduce((s, i) => s + i.size, 0);
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Modal.confirm({
+        title: '确认安全清理？',
+        content: (
+          <div>
+            <p>将清理 <strong>{items.length}</strong> 项可安全删除的文件，释放 <strong>{formatSize(totalSize)}</strong> 空间。</p>
+            <p style={{ fontSize: 13, color: '#8c8c8c', marginTop: 8 }}>
+              文件将移至回收站，如需恢复可打开回收站找回。
+            </p>
+          </div>
+        ),
+        okText: '确认清理',
+        okType: 'primary',
+        cancelText: '取消',
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!confirmed) return;
+
     setPhase('cleaning');
     setRestoreResult(null);
     setRestoreProgress({ current: 0, total: 0, itemName: '' });
