@@ -15,6 +15,7 @@ import gsap from 'gsap';
 import ParticleBackground from '../components/ParticleBackground';
 import DriveSelectModal from '../components/DriveSelectModal';
 import { formatSize } from '../shared/utils';
+import type { Phase } from '../shared/utils';
 import logoImg from '../assets/bqb/red-face.webp';
 import scanStateImg from '../assets/ui-kit/scan-state.webp';
 import safeCleanImg from '../assets/ui-kit/safe-clean.webp';
@@ -23,7 +24,6 @@ import homepageBqb from '../assets/bqb/homepage.webp';
 
 const { Title, Text } = Typography;
 
-type Phase = 'idle' | 'scanning' | 'scan-done' | 'cleaning' | 'restoring' | 'clean-done' | 'error';
 const PAGE_SIZE = 50;
 
 const CATEGORY_CONFIG: Record<string, { label: string; color: string }> = {

@@ -10,18 +10,28 @@ interface DriveSelectModalProps {
   onCancel: () => void;
 }
 
+let cachedDrives: DriveInfo[] | null = null;
+
 export default function DriveSelectModal({ open, onConfirm, onCancel }: DriveSelectModalProps) {
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [selected, setSelected] = useState<string[]>(['C']);
   const [loading, setLoading] = useState(false);
 
-  // 打开弹窗时检测盘符
+  // 打开弹窗时检测盘符（优先使用缓存）
   useEffect(() => {
     if (!open) return;
+    if (cachedDrives) {
+      setDrives(cachedDrives);
+      if (!cachedDrives.some((d) => d.letter === 'C')) {
+        setSelected([]);
+      }
+      return;
+    }
     setLoading(true);
     setSelected(['C']);
     (window.electronAPI?.detectDrives() ?? Promise.resolve([]))
       .then((list) => {
+        cachedDrives = list;
         setDrives(list);
         // 如果 C: 不可用，清空默认选中
         if (!list.some((d) => d.letter === 'C')) {

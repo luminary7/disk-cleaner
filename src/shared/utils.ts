@@ -1,6 +1,11 @@
 /**
- * 公共工具函数
+ * 公共工具函数与类型
  */
+
+/**
+ * 应用阶段类型 — 极简模式的七阶段状态机
+ */
+export type Phase = 'idle' | 'scanning' | 'scan-done' | 'cleaning' | 'restoring' | 'clean-done' | 'error';
 
 /**
  * 格式化字节数为可读大小字符串
