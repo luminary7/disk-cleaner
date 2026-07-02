@@ -195,6 +195,21 @@ export default function AIAssistant() {
   };
 
   const handleSwitchChange = async (checked: boolean) => {
+    if (!checked) {
+      // 关闭 AI 前确认，避免误触导致已保存的 API 配置丢失
+      const confirmed = await new Promise<boolean>((resolve) => {
+        Modal.confirm({
+          title: '确认关闭 AI 功能？',
+          content: '关闭后将清除当前 AI 配置的 API Key，已保存的预设不会丢失。',
+          okText: '确认关闭',
+          okType: 'danger',
+          cancelText: '取消',
+          onOk: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
+      });
+      if (!confirmed) return;
+    }
     setAiEnabled(checked);
     if (!checked && window.electronAPI) {
       await window.electronAPI.saveAIConfig({ mode: 'disabled', apiKey: '' });
