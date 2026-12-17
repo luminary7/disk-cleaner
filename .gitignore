@@ -9,6 +9,8 @@ release/
 .trae/
 .codex/
 .vscode/
+.superpowers/brainstorm/.last-*
+.superpowers/brainstorm/*/state/
 
 # OS
 .DS_Store
@@ -20,3 +22,5 @@ Thumbs.db
 
 # Build output
 *.exe
+native/build/
+output/playwright/

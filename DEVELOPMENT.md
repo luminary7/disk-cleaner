@@ -1,746 +1,89 @@
-# C盘智能清理工具 — 开发文档
+# 磁盘红红 2.1.1 开发与发布
 
-## 目录
+## 1. 启动与构建
 
-1. [项目概述](#1-项目概述)
-2. [技术栈](#2-技术栈)
-3. [快速开始](#3-快速开始)
-4. [项目结构](#4-项目结构)
-5. [架构设计](#5-架构设计)
-6. [主进程详解](#6-主进程详解)
-7. [渲染进程详解](#7-渲染进程详解)
-8. [IPC 通信层](#8-ipc-通信层)
-9. [数据流](#9-数据流)
-10. [类型系统](#10-类型系统)
-11. [安全机制](#11-安全机制)
-12. [构建与打包](#12-构建与打包)
-13. [常见任务](#13-常见任务)
+Windows x64 上使用 Node.js 22、npm 和 Visual Studio 2022 的 C++ 桌面开发组件。编译原生模块还需要 Windows SDK 与 Python。先运行 `npm ci`，首次构建或修改 `native/` 后运行 `npm run build:native`。
 
----
+| 命令 | 作用 |
+| --- | --- |
+| `npm run dev` | 启动 Vite 预览，默认端口 5173 |
+| `npm run electron:dev` | Vite 和 Electron 联调 |
+| `npm run typecheck` | 执行严格 TypeScript 检查 |
+| `npm run verify:rules` | 验证本地分级与模拟回收站 |
+| `npm test` | 运行规则测试及 Node 内置测试 |
+| `npm run build` | 仅生成 `dist/` |
+| `npm run verify:ui` | 构建后在隐藏的 Electron 窗口检查真实桥接和模拟文件清理，使用独立设置目录 |
+| `npm run preview` | 预览渲染进程构建 |
+| `npm run electron:build` | 编译 Windows 原生模块、类型检查、构建页面、检查界面、生成 NSIS 安装包并校验，不上传 |
+| `npm run verify:release` | 复核已有安装包与更新清单 |
+| `npm run publish:github:dry` | 本地打包校验，不连接发布接口 |
 
-## 1. 项目概述
+应用 ID 保持 `com.cdrive.cleaner`，沿用原产品名称，支持从旧版沿用本地预设。桌面安装包和免安装调试目录都位于 `release/v2.1.1/`。
 
-C盘智能清理工具（C Drive Cleaner）是一款 Windows 桌面应用，用于智能扫描和清理 C 盘上的缓存文件、临时文件和大文件。应用提供两种操作模式：
+## 2. 扫描链路
 
-- **极简模式（SimpleMode）：** 面向普通用户，一键扫描 → 一键清理，六阶段状态机驱动（idle → scanning → scan-done → cleaning → clean-done → error）
-- **高级模式（AdvancedMode）：** 面向进阶用户，侧边导航 + 多标签页，包含空间概览（ECharts 饼图）、逐项清理、大文件分析、AI 辅助决策
+1. `src/pages/Home.tsx` 提供磁盘、目录和大小范围选择。`src/App.tsx` 管理两种扫描的最近结果，页面切换不必重新扫描。
+2. `electron/preload.js` 暴露限定接口。`electron/main.js` 校验主窗口、可用盘符、文件夹选择记录及扫描参数。进度通过 `scan:progress` 发送小范围预览，最终结果经 `scan:start` 一次返回 JSON 字符串。
+3. `electron/scanner.js` 按批次遍历。`native/directory.cpp` 在后台使用 Windows 目录枚举读取大小和修改时间，过滤重解析点及低于阈值的文件。没有原生模块时使用有并发上限的 Node 路径。无需申请管理员权限或直接读取磁盘扇区。
+4. `electron/scan-targets.js` 为快速扫描和清理复核提供相同的目录。用户临时目录及应用目录按实际所在盘符筛选，避免选 C 盘却检查迁移到其他盘的目录。`electron/rule-engine.js` 同时提供安全等级和详情说明。
+5. `electron/scan-index.js` 维护两分钟内存索引。按一级目录区分整盘变动，目录更名时丢弃旧子树。扫描入口再按卷、目录编号和创建时间核对，防止同一路径换成另一目录后沿用旧记录。刷新时重新计算分级，未监听的分区重新读取。范围、深度、阈值变化或主动完整重扫会重建索引。取消、回收和还原后清理相关索引。目录通知可能受系统限制，完整扫描入口始终可用。
 
-所有删除操作默认移至回收站（`shell.trashItem`），不做永久删除。
+原生模块通过 Node-API 编译。开发期从 `native/build/Release/directory.node` 加载，打包后从 `resources/directory.node` 加载。安装包中不包含构建工具。可在文件列表点扫描统计后的信息按钮确认使用的引擎。
 
----
+## 3. 界面和交互
 
-## 2. 技术栈
+- React 19、TypeScript、Phosphor 图标和 CSS。Windows 标题栏保留最小化、最大化和关闭控件。玻璃效果由背景模糊、半透明填充和高光模拟，尊重系统减少动效和减少透明度偏好。
+- `src/pages/Results.tsx` 共用搜索、分类、风险筛选、连续勾选和虚拟滚动。每次只渲染可见行及上下缓冲。切换筛选后清空勾选，避免在视野外操作文件。
+- `src/pages/SpaceOverview.tsx` 从当前会话聚合类型、直接所在目录及最大的十个文件。统计只覆盖找到的条目，不代表整块磁盘的完整构成。
+- `src/components/Tasks.tsx` 处理任务进度、详情、预览、确认与结果。`src/components/UI.tsx` 提供共享对话框、文件图标和等级标记。
+- `src/pages/AIAssistant.tsx` 提供配置和对话。只用 `react-markdown` 和 `remark-gfm` 渲染助手回复，用户输入和对话上下文保留原文。禁用原始 HTML 和外部图片，HTTPS 链接点击后经主进程打开。`SettingsPage.tsx` 提供外观、恢复设置及操作记录。`About.tsx` 和 `Changelog.tsx` 提供更新、版本记录、作者链接和彩蛋。
 
-### 框架与运行时
+### 猫猫主题和互动
 
-| 技术 | 版本 | 用途 |
-|------|------|------|
-| Electron | ~42.5.1 | 桌面应用容器，主进程 + 渲染进程架构 |
-| React | ~19.2.7 | UI 渲染 |
-| TypeScript | ~6.0.3 | 类型安全 |
-| Vite | ~8.1.0 | 构建工具（开发服务器 + 生产构建） |
+- `src/components/Cats.tsx` 管理原版默认主题和三种可选猫猫主题的标识、旧版偏好映射、分层猫咪及子页面助手。素材位于 `src/assets/themes/`。硬盘、猫身、爱心和主题装饰分别绘制，首页按钮只触发猫身与爱心动画。左上角图标在原生拖动区域之外，由 `App.tsx` 打开彩蛋。
+- `src/themes.css` 为四个主题定义颜色、背景和装饰位。设置中的四张预览始终使用自己的主题。状态文字、谨慎项确认和已保护项限制不随外观改变。
+- `localStorage.themeChoice` 记录 `classic`（默认）、`strawberry`、`mint` 或 `moon`。默认主题的明暗用 `localStorage.classicMode` 记录，初始为 `system`，也可以选择 `light` 或 `dark`。迁移旧版 `localStorage.theme` 时保留手选的薄荷、月球和明暗偏好。2.1.0 自动写入的草莓与手选草莓无法区分，统一回到默认主题。捏猫开关记录在 `localStorage.catSound`，默认开启。玩具鸭音效是本地合成的短 WAV，连点时复用同一播放器。
+- `npm run verify:ui` 在隔离的静音窗口检查主题、声音播放进度、侧栏彩蛋，以及模拟 AI 回复的 Markdown 排版与链接过滤。修改互动时还需覆盖连点、长按、静音、键盘、缩小窗口和系统减少动效。
 
-### UI 与可视化
+## 4. 清理和恢复
 
-| 技术 | 版本 | 用途 |
-|------|------|------|
-| Ant Design | ~6.5.0 | UI 组件库 |
-| @ant-design/icons | ~6.3.2 | 图标库 |
-| ECharts | ~6.1.0 | 饼图/图表可视化 |
-| echarts-for-react | ~3.0.6 | ECharts React 封装 |
-| GSAP | ~3.15.0 | 动画（粒子背景、页面过渡） |
+`electron/operations.js` 保管主进程的两份扫描记录。`clean:execute` 只接收编号和确认标记，已过期的编号无法再次执行。单文件与批量共用同一路径。清理完成后从两份记录同步移除成功项，失败项保留。
 
-### 构建与分发
+`electron/file-operator.js` 在操作前再次检查路径、普通文件类型、大小、修改时间和风险。禁止清理磁盘根目录、受保护区域、重定向路径或 `keep` 项。用户确认的 `caution` 项可按偏好先尝试创建还原点，创建失败会在结果提示。最多 12 个并行回收任务。`clean:cancel` 停止分派，等待在途项并尝试还原。日志位于 `userData/logs/`。
 
-| 技术 | 版本 | 用途 |
-|------|------|------|
-| electron-builder | ~26.15.3 | 打包为 Windows 安装程序 |
-| concurrently | ~10.0.3 | 并发启动 Vite + Electron 开发模式 |
-| cross-env | ~10.1.0 | 跨平台环境变量设置 |
-| wait-on | ~9.0.10 | 等待开发服务器就绪 |
+`clean:restore` 只尝试撤销本次会话最后一个成功批次。回收站通过 Windows Shell 查询，路径、文件大小和回收时间需同时匹配，不覆盖已存在文件。若未确认还原，用户仍可在系统回收站核对。还原点与回收站均不能替代独立备份。
 
----
+## 5. AI 和隐私
 
-## 3. 快速开始
+`electron/providers.json` 是内置预设的唯一来源。自定义端点支持 HTTPS 和本机 HTTP。`electron/ai-provider.js` 提交文件元信息并按批内编号核对返回结果。文件名和路径只作为数据。重复分析命中需要相同路径、大小及修改时间。前端和主进程分别取较严格的建议，AI 不能解锁保护项。
 
-### 环境要求
+`electron/store.js` 使用 `userData/config.json`。配置文件包含 API Key 和分析缓存，不能作为调试材料、附件或仓库文件公开。不要用真实用户密钥做自动化测试。
 
-- Node.js >= 18
-- npm >= 9
-- Windows 10/11（因扫描目标为 Windows 缓存目录）
+## 6. 基准测试与回归
 
-### 安装与运行
+`node scripts/benchmark.js` 只读测量项目依赖目录、当前系统盘的快速扫描和大文件扫描。每个场景运行三轮，区分完整枚举与短期刷新。结果只输出汇总计数，不输出文件名。可传旧版的 `electron` 目录做交替比较。以下示例使用此次升级前在本机保留的快照。
 
-```bash
-# 安装依赖
-npm install
-
-# 浏览器开发模式（仅前端，无 Electron API）
-npm run dev
-# 访问 http://localhost:5173
-
-# Electron 完整开发模式（前端 + Electron）
-npm run electron:dev
-
-# 生产构建
-npm run build
-
-# 打包为 Windows 安装程序
-npm run electron:build
+```powershell
+node scripts/benchmark.js .cache/v1-20261214/electron
+node scripts/benchmark.js .cache/v1-20261214/electron quick
+node scripts/benchmark.js .cache/v1-20261214/electron large
 ```
 
-### 脚本说明
+在另一台机器上使用自行保存的旧版源码目录替换该路径。完整枚举不复用应用的目录索引，操作系统仍可能缓存文件属性。先核对命中、字节数、默认可选数和同路径条目，再计算各轮耗时的中位数。动态目录可能在运行期间发生变化。
 
-| 命令 | 执行内容 |
-|------|----------|
-| `npm run dev` | 启动 Vite 开发服务器 |
-| `npm run build` | Vite 生产构建，输出到 `dist/` |
-| `npm run electron:dev` | 并发启动 Vite + Electron，设置 `NODE_ENV=development` |
-| `npm run electron:build` | 先 `vite build`，再 `electron-builder` 打包 |
-| `npm run preview` | 预览 Vite 构建产物 |
+`npm test` 不执行真实磁盘清理或对外 AI 请求。文件变化测试只操作独立临时目录中的自建样本。要强制检查原生模块，先运行 `npm run build:native`，再在 PowerShell 当前会话中设置 `$env:REQUIRE_NATIVE='1'` 后运行 `npm test`。
 
----
+## 7. GitHub 更新与发布
 
-## 4. 项目结构
+`electron/updater.js` 使用 `electron-updater`，目标仓库为 [luminary7/disk-cleaner](https://github.com/luminary7/disk-cleaner/releases)。应用只在安装版或打包版启用更新检测，下载及重启安装必须由用户触发。开发模式、离线、更新清单缺失和下载失败有相应状态。更新就绪时，进行中的文件操作会阻止重启。
 
-```
-C盘清理工具/
-├── electron/                  # 主进程（Node.js 环境）
-│   ├── main.js                # 入口：窗口管理 + IPC 注册
-│   ├── preload.js             # contextBridge 暴露 API 到渲染进程
-│   ├── scanner.js             # 缓存目录/大文件递归扫描引擎
-│   ├── rule-engine.js         # 离线安全规则（排除列表 + 安全等级）
-│   ├── file-operator.js       # 文件移至回收站 + 系统还原点
-│   ├── file-detail.js         # 单文件元信息获取
-│   ├── ai-provider.js         # OpenAI 兼容 API 客户端
-│   ├── store.js               # JSON 文件持久化（设置/预设）
-│   └── logger.js              # 操作日志写入与读取
-│
-├── src/                       # 渲染进程（React 环境）
-│   ├── main.tsx               # React 入口
-│   ├── App.tsx                 # 根组件（路由/模式切换）
-│   ├── vite-env.d.ts          # 全局类型声明
-│   │
-│   ├── pages/
-│   │   ├── SimpleMode.tsx      # 极简模式（六阶段 UI）
-│   │   ├── AdvancedMode.tsx    # 高级模式（侧边导航 + 多标签）
-│   │   ├── SpaceOverview.tsx   # 空间概览（ECharts 饼图 + Top 10）
-│   │   ├── CleanItems.tsx      # 逐项清理（安全等级标记 + 勾选）
-│   │   ├── LargeFiles.tsx      # 大文件分析（类型筛选 + AI）
-│   │   ├── AIAssistant.tsx     # AI 助手（对话界面）
-│   │   ├── AIConfigPage.tsx    # AI 配置（预设/自定义）
-│   │   └── SettingsPage.tsx    # 应用设置
-│   │
-│   ├── components/
-│   │   ├── ParticleBackground.tsx  # GSAP Canvas 粒子动画
-│   │   ├── FloatingLines.tsx       # 浮动线条装饰背景
-│   │   ├── FloatingLines.css       # 浮动线条样式
-│   │   └── DriveSelectModal.tsx    # 盘符选择弹窗
-│   │
-│   └── store/
-│       └── AppContext.tsx      # Context + useReducer 全局状态
-│
-├── public/
-│   └── icon.png               # 应用图标源文件
-│
-├── src/assets/                 # 设计素材
-│   ├── logo.png
-│   ├── logo-candidates/        # Logo 设计备选
-│   └── ui-kit/                 # UI 插画素材
-│       ├── ai-analysis.png
-│       ├── app-cache.png
-│       ├── browser-cache.png
-│       ├── caution-protect.png
-│       ├── disk-drive.png
-│       ├── large-file.png
-│       ├── safe-clean.png
-│       ├── scan-state.png
-│       ├── system-cache.png
-│       └── temp-cache.png
-│
-├── index.html                 # HTML 入口
-├── vite.config.ts             # Vite 配置
-├── package.json               # 依赖 + electron-builder 配置
-├── tsconfig.json              # TypeScript 配置
-├── CLAUDE.md                  # AI 辅助开发指南
-└── DEVELOPMENT.md             # 本文件
-```
+1. 确认版本号与 `src/shared/releases.ts` 一致，执行 `npm test` 和 `npm run electron:build`。
+2. 核对 `release/v2.1.1/` 中同次生成的 `NoRedDisk-Setup-2.1.1.exe`、`.exe.blockmap` 和 `latest.yml`。`verify:release` 校验 SHA-512、包大小、版本、GitHub 更新源和原生模块。
+3. 获得明确发布授权后，使用 `v2.1.1` 标签创建 GitHub Release 草稿并上传这三个文件。也可使用 `npm run publish:github` 在已配置发布凭据的环境重新构建并上传草稿。不要把两次构建的安装包和清单混用。
+4. 确认代码签名策略与安装包后再公开草稿。只有正式发布并附带匹配的更新清单后，才能验证真实 GitHub 升级。参考 [electron-builder 更新文档](https://www.electron.build/docs/features/auto-update/)。
 
----
+历史 OSS 上传脚本 `scripts/publish-oss.mjs` 仍保留，不参与默认构建或 GitHub 更新。它需要额外的上传依赖与授权。
 
-## 5. 架构设计
+## 历史说明
 
-应用采用经典的 Electron 三層架构：
-
-```
-┌─────────────────────────────────────────────────┐
-│              渲染进程 (React)                     │
-│  SimpleMode  AdvancedMode  SpaceOverview  ...    │
-│        └──────────┬──────────┘                   │
-│              AppContext                           │
-│         (useReducer 全局状态)                     │
-└──────────────────┬──────────────────────────────┘
-                   │ contextBridge
-                   │ window.electronAPI.xxx()
-┌──────────────────┴──────────────────────────────┐
-│              preload.js (桥接层)                   │
-│      ipcRenderer.invoke / ipcRenderer.on         │
-└──────────────────┬──────────────────────────────┘
-                   │ IPC (主进程)
-┌──────────────────┴──────────────────────────────┐
-│              主进程 (Node.js)                     │
-│  scanner    rule-engine    file-operator         │
-│  ai-provider    store    logger    file-detail   │
-│              main.js (调度中心)                   │
-└─────────────────────────────────────────────────┘
-```
-
-### 设计原则
-
-- **安全隔离：** 使用 `contextIsolation: true` 和 `nodeIntegration: false`，渲染进程无法直接访问 Node.js API
-- **桥接通信：** 所有主进程操作通过 `contextBridge.exposeInMainWorld` 暴露的 `electronAPI` 调用
-- **安全双校验：** `rule-engine.js` 的 `isExcludedPath` 在扫描时跳过 + 删除时再次校验，防止绕过
-- **回收站优先：** 所有删除操作使用 `shell.trashItem` 移至回收站，不做永久删除
-
----
-
-## 6. 主进程详解
-
-### 6.1 main.js — 入口与 IPC 调度
-
-窗口配置：
-- 尺寸：1000 × 750，最小 800 × 600
-- 开发模式：`loadURL('http://localhost:5173')` + 自动打开 DevTools
-- 生产模式：`loadFile('dist/index.html')`
-
-IPC 通道按功能域注册（详见第 8 节）。
-
-### 6.2 scanner.js — 扫描引擎
-
-扫描流程：
-
-```
-startScan(drives)
-  │
-  ├─ 遍历预定义缓存目录列表
-  │    ├─ temp     → os.tmpdir()
-  │    ├─ browser  → Chrome/Edge/360/IE 缓存
-  │    ├─ app      → 微信/QQ/钉钉缓存
-  │    ├─ system   → 系统日志/DeliveryOptimization
-  │    └─ large-file → 用户指定目录
-  │
-  ├─ 每条文件经过 rule-engine 判定 safety
-  ├─ 每批次通过 onScanProgress 推送
-  └─ 完成后回传完整 ScanResult
-```
-
-大文件扫描（`startLargeFileScan`）：递归遍历用户指定目录，按大小排序，返回 Top N。
-
-取消机制：设置模块级 `cancelRequested = true`，扫描循环检查标志位后退出。
-
-### 6.3 rule-engine.js — 安全规则引擎
-
-定位：离线安全评估，无需 AI。
-
-#### 排除列表（始终跳过）
-
-```javascript
-C:\Windows
-C:\Program Files
-C:\Program Files (x86)
-C:\ProgramData
-C:\Boot
-C:\System Volume Information
-C:\$Recycle.Bin
-C:\Recovery
-```
-
-#### 系统文件扩展名（标记为 keep）
-
-`.sys` `.dll` `.exe` `.ocx` `.drv` `.cpl`
-
-#### 安全等级判定
-
-| 类别 | safe 条件 | caution 条件 | keep 条件 |
-|------|-----------|-------------|-----------|
-| temp | 修改时间 > 24 小时前 | ≤ 24 小时 | — |
-| browser | 修改时间 > 7 天前 | ≤ 7 天 | — |
-| app | 修改时间 > 3 天前 | ≤ 3 天 | — |
-| system | — | 始终 caution | — |
-| large-file | < 1 GB | ≥ 1 GB | — |
-| 系统路径/扩展名 | — | — | 始终 keep |
-
-底層函数：`getAgeHours(mtimeMs)` 计算文件修改时间距今的小时数。
-
-### 6.4 file-operator.js — 文件操作
-
-- **moveToTrash(itemPath)：** 移动单条到回收站，操作前再次调用 `isExcludedPath` 安全校验
-- **moveBatchToTrash(items)：** 批量操作，返回每条结果
-- **createSystemRestorePoint()：** 调用 PowerShell `Checkpoint-Computer`，60 秒超時
-
-### 6.5 ai-provider.js — AI 客户端
-
-支持三种模式：
-- `disabled`：关闭 AI 功能
-- `preset`：从内建预设中选择（DeepSeek / MiniMax / SiliconFlow）
-- `custom`：自定义 endpoint 和 model
-
-预设提供者：
-
-| 名称 | 端点 | 默认模型 |
-|------|------|----------|
-| deepseek | `https://api.deepseek.com` | deepseek-v4-flash |
-| minimax | `https://api.minimax.chat/v1` | Minimax-M3 |
-| siliconflow | `https://api.siliconflow.cn/v1` | Qwen/Qwen2.5-7B-Instruct |
-
-### 6.6 store.js — 持久化存储
-
-基于 JSON 文件的键值存储，存储路径：`app.getPath('userData')/config.json`
-
-存储内容：
-- `aiConfig`：AI 配置（mode / endpoint / apiKey / model）
-- `aiPresets`：用户自定义预设列表
-- `aiActivePreset`：当前激活的预设名称
-- `settings`：应用设置（createRestorePoint）
-
-### 6.7 logger.js — 操作日志
-
-日志格式：`[timestamp] action: details`，记录每次清理操作的文件路径和结果。
-
-### 6.8 file-detail.js — 文件详情
-
-获取单文件的元信息（大小、修改时间、类型等），供 AI 分析使用。
-
----
-
-## 7. 渲染进程详解
-
-### 7.1 页面路由
-
-应用在 `App.tsx` 中维护当前模式状态，切换 `SimpleMode` 和 `AdvancedMode` 两个顶级页面。
-
-#### SimpleMode（极简模式）
-
-六阶段状态机：
-
-```
-idle → scanning → scan-done → cleaning → clean-done
-                        ↓
-                     error
-```
-
-每个阶段对应 UI 状态：
-- **idle：** 显示"开始扫描"按钮，FloatingLines 背景
-- **scanning：** 实时进度条，ParticleBackground 动效
-- **scan-done：** 扫描结果摘要（文件数 + 可释放空间），可切换清理或进入高级模式
-- **cleaning：** 清理进度条
-- **clean-done：** 清理结果展示（释放空间 + 文件数）
-- **error：** 错误信息 + 重试按钮
-
-#### AdvancedMode（高级模式）
-
-侧边导航 + 内容区布局，导航项：
-
-| 图标 | 标签 | 组件 | 功能 |
-|------|------|------|------|
-| 圆环图 | 空间概览 | SpaceOverview | ECharts 饼图 + 分类 Top 10 |
-| 复选框 | 逐项清理 | CleanItems | 安全等级标记 + 勾选删除 |
-| 文件夹 | 大文件分析 | LargeFiles | 类型筛选 + AI 分析 + 单文件详情 |
-| 机器人 | AI 助手 | AIAssistant | AI 对话 + 文件分析 |
-| 设置 | AI 配置 | AIConfigPage | 预设/自定义模式 + 预设管理 |
-| 工具 | 设置 | SettingsPage | 还原点开关等 |
-
-### 7.2 SpaceOverview（空间概览）
-
-- ECharts 饼图：按分类（temp / browser / app / system / large-file）展示空间分布
-- Top 10 列表：按大小排序的可清理文件
-- 空状态设计：FloatingLines 动态背景 + 引导文字
-
-### 7.3 CleanItems（逐项清理）
-
-- 列表展示每条文件：名称、路径、分类、大小
-- 安全等级标记：safe（绿色）/ caution（黄色）/ keep（灰色）
-- 按分类筛选
-- 全选/反选 + 批量清理
-
-### 7.4 LargeFiles（大文件分析）
-
-- 递归扫描用户指定目录
-- 按文件类型筛选（文档 / 视频 / 压缩包 / 其他）
-- AI 分析按钮：调用 ai-provider 判断文件是否可删
-- 单文件详情弹窗
-
-### 7.5 AIAssistant（AI 助手）
-
-- 对话界面，上下文保持
-- 支持发送扫描摘要让 AI 给出清理建议
-- 支持单文件分析：调用 `file-detail.js` 获取元信息后发送给 AI
-
-### 7.6 状态管理 — AppContext
-
-```typescript
-interface AppState {
-  scanResult: ScanItem[] | null;      // 扫描结果
-  totalScanSize: number;               // 扫描总大小
-  isScanning: boolean;                 // 扫描中
-  scanProgress: ScanProgress | null;   // 扫描进度
-  cleanResult: CleanResult | null;     // 清理结果
-  isCleaning: boolean;                 // 清理中
-  cleanProgress: CleanProgress | null; // 清理进度
-  aiConfig: AIConfig | null;           // AI 配置
-  settings: Settings;                  // 应用设置
-}
-```
-
-Action 类型：`SET_SCAN_RESULT` / `SET_SCANNING` / `SET_SCAN_PROGRESS` / `SET_CLEAN_RESULT` / `SET_CLEANING` / `SET_CLEAN_PROGRESS` / `SET_AI_CONFIG` / `SET_SETTINGS`
-
----
-
-## 8. IPC 通信层
-
-### 8.1 通道命名规范
-
-格式：`模块名:动作`
-
-### 8.2 通道列表
-
-#### 扫描相关
-
-| 通道 | 方向 | 参数 | 返回 |
-|------|------|------|------|
-| `scan:start` | invoke | `drives: string[]` | `ScanResult` |
-| `scan:cancel` | invoke | — | `void` |
-| `scan:progress` | on | `ScanProgress` | — |
-| `scan:complete` | on | `ScanResult` | — |
-
-#### 大文件扫描
-
-| 通道 | 方向 | 参数 | 返回 |
-|------|------|------|------|
-| `largefile:start` | invoke | `drives: string[]` | `ScanItem[] + totalSize` |
-| `largefile:cancel` | invoke | — | `void` |
-| `largefile:progress` | on | `ScanProgress` | — |
-| `largefile:complete` | on | `{items, totalSize}` | — |
-
-#### 清理相关
-
-| 通道 | 方向 | 参数 | 返回 |
-|------|------|------|------|
-| `clean:execute` | invoke | `items: ScanItem[]` | `{itemCount, freedBytes}` |
-| `clean:progress` | on | `{current, total, currentItem}` | — |
-| `clean:complete` | on | `{itemCount, freedBytes}` | — |
-
-#### AI 相关
-
-| 通道 | 方向 | 说明 |
-|------|------|------|
-| `ai:test-connection` | invoke | 测试 AI 连接 |
-| `ai:suggest` | invoke | 获取清理建议 |
-| `ai:chat` | invoke | 对话 |
-| `ai:analyze-files` | invoke | 批量分析文件 |
-| `ai:analyze-single-file` | invoke | 单文件分析 |
-| `ai:save-preset` / `ai:get-presets` / `ai:delete-preset` | invoke | 预设管理 |
-| `ai:save-active-preset` / `ai:get-active-preset` | invoke | 活跃预设 |
-| `ai:save-config` / `ai:get-config` | invoke | AI 配置 |
-
-#### 其他
-
-| 通道 | 方向 | 说明 |
-|------|------|------|
-| `drives:detect` | invoke | 检测可用盘符 |
-| `log:get` / `log:open-folder` | invoke | 日志读写 |
-| `settings:get` / `settings:save` | invoke | 设置持久化 |
-| `system:create-restore-point` | invoke | 创建还原点 |
-| `shell:open-file-location` | invoke | 在资源管理器中显示文件 |
-| `app:reload` | invoke | 重载渲染进程 |
-
-### 8.3 preload 桥接
-
-`preload.js` 通过 `contextBridge.exposeInMainWorld('electronAPI', { ... })` 暴露方法。
-
-渲染进程调用方式：
-
-```typescript
-window.electronAPI.startScan(['C:\\'])
-window.electronAPI.onScanProgress((progress) => { ... })
-```
-
----
-
-## 9. 数据流
-
-### 9.1 扫描流程
-
-```
-用户点击"开始扫描"
-       │
-       ▼
-[SimpleMode] 调用 window.electronAPI.startScan(drives)
-       │
-       ▼ (IPC invoke)
-[main.js] ipcMain.handle('scan:start') → scanner.startScan()
-       │
-       ├─ 遍历缓存目录
-       ├─ 每条文件 → rule-engine.evaluate() 判定安全等级
-       ├─ 每批次 → mainWindow.webContents.send('scan:progress')
-       │       │
-       │       ▼ (IPC on)
-       │   [preload] → dispatch(SET_SCAN_PROGRESS)
-       │       │
-       │       ▼
-       │   [SimpleMode] 更新进度条
-       │
-       └─ 完成 → mainWindow.webContents.send('scan:complete')
-               │
-               ▼ (IPC on)
-           [preload] → dispatch(SET_SCAN_RESULT)
-               │
-               ▼
-           [SimpleMode] 展示扫描结果
-```
-
-### 9.2 清理流程
-
-```
-用户勾选文件 → 点击"清理选中"
-       │
-       ▼
-[CleanItems] 调用 window.electronAPI.executeClean(items)
-       │
-       ▼ (IPC invoke)
-[main.js] ipcMain.handle('clean:execute') → file-operator.moveBatchToTrash(items)
-       │
-       ├─ 逐条 file-operator.moveToTrash(path)
-       │     ├─ rule-engine.isExcludedPath() 二次校验
-       │     ├─ shell.trashItem() 移至回收站
-       │     └─ logger.write() 记录日志
-       │
-       ├─ 每条 → mainWindow.webContents.send('clean:progress')
-       └─ 完成 → mainWindow.webContents.send('clean:complete')
-```
-
----
-
-## 10. 类型系统
-
-全局类型定义在 `src/vite-env.d.ts` 中，通过 `declare global` 共享给渲染进程。
-
-### 核心类型
-
-```typescript
-interface ScanItem {
-  id: string;
-  name: string;
-  path: string;
-  category: 'temp' | 'browser' | 'app' | 'system' | 'large-file';
-  size: number; // bytes
-  safety: 'safe' | 'caution' | 'keep';
-  description?: string;
-}
-
-interface ScanProgress {
-  current: number;
-  total: number;
-  currentItem: string;
-  phase: string;
-  batchItems?: ScanItem[];
-}
-
-interface ScanResult {
-  items: ScanItem[];
-  totalSize: number;
-}
-
-interface CleanResult {
-  freedBytes: number;
-  itemCount: number;
-}
-
-interface AIConfig {
-  mode: 'disabled' | 'preset' | 'custom';
-  provider?: string;
-  endpoint?: string;
-  apiKey?: string;
-  model?: string;
-}
-
-interface SingleFileAnalysis {
-  type: string;
-  purpose: string;
-  riskLevel: 'low' | 'medium' | 'high';
-  suggestDelete: boolean;
-  reason: string;
-  alternativeAction?: string;
-}
-
-interface ElectronAPI {
-  // 扫描
-  startScan(drives: string[]): Promise<ScanResult>;
-  cancelScan(): void;
-  onScanProgress(callback: (data: ScanProgress) => void): void;
-  onScanComplete(callback: (data: ScanResult) => void): void;
-  // ...（完整签名见 vite-env.d.ts）
-}
-```
-
-`window.electronAPI` 通过 preload.js 的 `contextBridge.exposeInMainWorld` 注入，仅在 Electron 环境中可用。浏览器 dev 模式下调用会返回 `undefined`。
-
----
-
-## 11. 安全机制
-
-### 11.1 进程隔离
-
-```javascript
-// main.js
-new BrowserWindow({
-  webPreferences: {
-    preload: path.join(__dirname, 'preload.js'),
-    contextIsolation: true,
-    nodeIntegration: false,
-  },
-})
-```
-
-渲染进程无法访问 Node.js API、`require` 或主进程上下文。所有操作必须通过 `contextBridge` 暴露的有限 API。
-
-### 11.2 路径排除双校验
-
-**第一次（扫描时）：** `scanner.js` 在遍历目录时调用 `ruleEngine.isExcludedPath()`，跳过系统关键路径。
-
-**第二次（删除时）：** `file-operator.js` 的 `moveToTrash()` 再次调用 `isExcludedPath()`，即使扫描结果被篡改也无法删除系统文件。
-
-### 11.3 回收站机制
-
-所有删除操作使用 `shell.trashItem()` 移至回收站，不做永久删除。用户可从回收站恢复误删文件。
-
-### 11.4 系统还原点
-
-可選创建系统还原点（通过 PowerShell `Checkpoint-Computer`），在批量清理前创建还原点以便系统级恢复。
-
----
-
-## 12. 构建与打包
-
-### 12.1 Vite 配置
-
-```typescript
-// vite.config.ts
-export default defineConfig({
-  plugins: [react()],
-  base: './',  // 相对路径，适配 Electron file:// 协议
-  server: { port: 5173, strictPort: true },
-  build: { outDir: 'dist', emptyOutDir: true },
-})
-```
-
-`base: './'` 是关键，确保 Electron 使用 `loadFile` 加载时资源路径正确。
-
-### 12.2 electron-builder 配置
-
-```json
-{
-  "build": {
-    "appId": "com.cdrive.cleaner",
-    "productName": "C盘清理工具",
-    "directories": { "output": "release" },
-    "files": ["dist/**/*", "electron/**/*", "package.json"],
-    "electronDist": "node_modules/electron/dist",
-    "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "icon": "public/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "C盘清理工具"
-    }
-  }
-}
-```
-
-注意：
-- `electronDist` 指向本地安装的 Electron，避免打包时重复下载
-- 打包前需要确保 `vite build` 已完成
-
-### 12.3 输出产物
-
-```
-release/
-├── C盘清理工具 Setup x.x.x.exe    # NSIS 安装包
-└── win-unpacked/                  # 免安装版（便携运行）
-```
-
----
-
-## 13. 常见任务
-
-### 13.1 添加新的缓存扫描目标
-
-1. 在 `electron/scanner.js` 的 `SCAN_TARGETS` 数组中添加新条目（category / path / pattern）
-2. 若需要特殊安全规则，在 `electron/rule-engine.js` 的 `evaluate()` 中添加判定分支
-3. 若已有的类型枚举满足需求，无需修改类型定义；否则需更新 `vite-env.d.ts`
-
-### 13.2 添加新的 AI 预设提供者
-
-1. 在 `electron/ai-provider.js` 的 `PRESET_PROVIDERS` 中添加新的 provider
-2. 在 `AIConfigPage.tsx` 的选择列表中增加选项
-
-### 13.3 添加新的 IPC 通道
-
-1. 在 `electron/main.js` 中用 `ipcMain.handle()` 注册处理函数
-2. 在 `electron/preload.js` 的 `electronAPI` 对象中添加对应方法
-3. 在 `src/vite-env.d.ts` 的 `ElectronAPI` 接口中添加方法签名
-4. 在渲染进程中通过 `window.electronAPI.xxx()` 调用
-
-### 13.4 修改窗口默认行为
-
-编辑 `electron/main.js` 中 `createWindow()` 函数的 `BrowserWindow` 构造参数：
-
-| 参数 | 当前值 | 说明 |
-|------|--------|------|
-| `width` / `height` | 1000 / 750 | 默认窗口尺寸 |
-| `minWidth` / `minHeight` | 800 / 600 | 最小窗口尺寸 |
-| `title` | "C盘清理工具" | 窗口标题 |
-| `icon` | `public/icon.png` | 窗口图标 |
-
----
-
-## 附录
-
-### 依赖清单
-
-```json
-{
-  "dependencies": {
-    "@ant-design/icons": "^6.3.2",
-    "antd": "^6.5.0",
-    "echarts": "^6.1.0",
-    "echarts-for-react": "^3.0.6",
-    "gsap": "^3.15.0",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7"
-  },
-  "devDependencies": {
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.3",
-    "concurrently": "^10.0.3",
-    "cross-env": "^10.1.0",
-    "electron": "^42.5.1",
-    "electron-builder": "^26.15.3",
-    "typescript": "^6.0.3",
-    "vite": "^8.1.0",
-    "wait-on": "^9.0.10"
-  }
-}
-```
-
-### 相关文档
-
-- [Electron 文档](https://www.electronjs.org/docs)
-- [React 文档](https://react.dev/)
-- [Vite 文档](https://vitejs.dev/)
-- [electron-builder 文档](https://www.electron.build/)
-- [Ant Design 6 文档](https://ant.design/)
+`task_plan.md`、`findings.md` 和 `progress.md` 记录早期 AI 裁定的实验。[早期 OpenSpec 提案](openspec/changes/harden-cleanup-safety-rules/specs/cleanup-safety-policy/spec.md) 中的强制删除开关、单独的 `clean:single` 接口以及未知类型一律锁定的设想没有沿用。2.0 对普通未知类型要求人工确认，命中保护条件时禁止回收。现行规则以 [本地判定](electron/rule-engine.js)、[规则样例](scripts/verify-rules.js) 和 [回归测试](scripts/verify-v2.js) 为准。

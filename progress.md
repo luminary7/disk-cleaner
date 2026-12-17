@@ -1,5 +1,7 @@
 # Progress Log
 
+> 历史记录（2026-12-14 核对）。下文允许 AI 覆盖本地 keep 的方案已过时。当前大文件清理取本地与 AI 中更严格的等级，见 [当前清理规则](electron/rule-engine.js) 和 [主进程复核](electron/file-operator.js)。
+
 ## Session: 2026-06-30
 
 ### Phase 1: Requirements & Discovery

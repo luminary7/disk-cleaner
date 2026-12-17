@@ -1,340 +1,185 @@
-/**
- * 扫描引擎
- * 扫描各类缓存目录和大文件（递归版）
- */
-const fs = require('fs');
-const fsp = fs.promises;
-const path = require('path');
-const os = require('os');
-const ruleEngine = require('./rule-engine');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { promisify } = require('node:util');
+const targets = require('./scan-targets');
+const index = require('./scan-index');
+const { isExcludedPath, evaluate } = require('./rule-engine');
 
-let cancelRequested = false;
-
-// 扫描目录定义
-const SCAN_TARGETS = [
-  { category: 'temp', name: '用户临时文件', paths: () => [os.tmpdir()] },
-  {
-    category: 'browser', name: 'Chrome 缓存',
-    paths: () => [
-      path.join(os.homedir(), 'AppData', 'Local', 'Google', 'Chrome', 'User Data', 'Default', 'Cache', 'Cache_Data'),
-      path.join(os.homedir(), 'AppData', 'Local', 'Google', 'Chrome', 'User Data', 'Default', 'Code Cache', 'js'),
-    ],
-  },
-  {
-    category: 'browser', name: 'Edge 缓存',
-    paths: () => [
-      path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache', 'Cache_Data'),
-    ],
-  },
-  {
-    category: 'browser', name: '360 浏览器缓存',
-    paths: () => [
-      path.join(os.homedir(), 'AppData', 'Local', '360Chrome', 'Chrome', 'User Data', 'Default', 'Cache'),
-      path.join(os.homedir(), 'AppData', 'Local', '360chrome', 'Chrome', 'User Data', 'Default', 'Cache'),
-    ],
-  },
-  {
-    category: 'browser', name: 'Windows Internet 缓存',
-    paths: () => [path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'Windows', 'INetCache')],
-  },
-  {
-    category: 'app', name: '微信缓存',
-    paths: () => [
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'WeChat', 'Cache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'WeChat', 'Code Cache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'WeChat', 'GPUCache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'WeChat', 'logs'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'WeChat', 'xlog'),
-    ],
-  },
-  {
-    category: 'app', name: 'QQ 缓存',
-    paths: () => [
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'QQ', 'Cache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'QQ', 'Code Cache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'QQ', 'GPUCache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'QQ', 'Logs'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Tencent', 'QQ', 'Temp'),
-    ],
-  },
-  {
-    category: 'app', name: '钉钉缓存',
-    paths: () => [
-      path.join(os.homedir(), 'AppData', 'Roaming', 'DingTalk', 'Cache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'DingTalk', 'Code Cache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'DingTalk', 'GPUCache'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'DingTalk', 'logs'),
-      path.join(os.homedir(), 'AppData', 'Roaming', 'DingTalk', 'Temp'),
-    ],
-  },
-  {
-    category: 'system', name: 'Windows 临时文件',
-    paths: () => [path.join(process.env.windir || 'C:\\Windows', 'Temp')],
-  },
-  {
-    category: 'system', name: 'Windows 预读取缓存',
-    paths: () => [path.join(process.env.windir || 'C:\\Windows', 'Prefetch')],
-  },
-  {
-    category: 'system', name: 'Windows 更新缓存',
-    paths: () => [path.join(process.env.windir || 'C:\\Windows', 'SoftwareDistribution', 'Download')],
-  },
-  {
-    category: 'system', name: 'Windows 日志文件',
-    paths: () => [path.join(process.env.windir || 'C:\\Windows', 'Logs')],
-  },
-  {
-    category: 'system', name: '缩略图缓存',
-    paths: () => [path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'Windows', 'Explorer')],
-  },
-  {
-    category: 'system', name: 'Windows 错误报告',
-    paths: () => [path.join(process.env.ALLUSERSPROFILE || 'C:\\ProgramData', 'Microsoft', 'Windows', 'WER')],
-  },
-];
-
-/**
- * 生成扫描项 ID（全局递增计数器保证唯一）
- */
-let _idCounter = 0;
-function makeId(prefix) {
-  return `${prefix}-${Date.now().toString(36)}-${(++_idCounter).toString(36)}`;
+const systemRoot = (process.env.SystemDrive || 'C:') + '\\';
+let native;
+if (process.platform === 'win32') {
+  try {
+    const binding = require(process.resourcesPath && !process.defaultApp
+      ? path.join(process.resourcesPath, 'directory.node')
+      : '../native/build/Release/directory.node');
+    native = { read: promisify(binding.read), drives: promisify(binding.drives) };
+  } catch (err) {
+    console.warn('原生扫描器不可用，使用 Node 兼容模式', err.code);
+  }
 }
 
-/**
- * 开始标准扫描（多盘版）
- * @param {function} onProgress 进度回调
- * @param {string[]} [drives=['C:\\']] 要扫描的盘符列表
- */
-async function startScan(onProgress, drives = ['C:\\']) {
-  cancelRequested = false;
-  const allItems = [];
-  let totalSize = 0;
+async function detectDrives() {
+  const drives = native ? await native.drives() : (await Promise.all(
+    Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', async letter => {
+      const root = letter + ':\\';
+      try {
+        const { blocks, bsize, bavail } = await fs.statfs(root);
+        if (blocks) return { path: root, label: '', total: blocks * bsize, free: bavail * bsize };
+      } catch { /* 盘符不存在或不可用 */ }
+    })
+  )).filter(Boolean);
+  return drives.map(drive => ({ ...drive, letter: drive.path[0], system: drive.path === systemRoot }));
+}
 
-  // 系统盘符（通常为 C:\）
-  const systemDrive = (process.env.SystemDrive || 'C:') + '\\';
-
-  // 构建扫描目标列表
-  const targets = [];
-
-  for (const drive of drives) {
-    const dl = drive.replace(':\\', '');
-    const isSystemDrive = drive.toUpperCase() === systemDrive.toUpperCase();
-
-    if (isSystemDrive) {
-      // 系统盘：使用原有的标准扫描路径（无需盘符替换）
-      for (const target of SCAN_TARGETS) {
-        for (const p of target.paths()) {
-          if (!p) continue;
-          try {
-            await fsp.access(p);
-            targets.push({ ...target, resolvedPath: p, driveLetter: dl });
-          } catch { /* 路径不存在，跳过 */ }
-        }
-      }
-    } else {
-      // 非系统盘：扫描根目录下的常见临时/缓存目录
-      const commonDirs = [
-        { name: 'Temp', category: 'temp' },
-        { name: 'Tmp', category: 'temp' },
-        { name: 'Cache', category: 'app' },
-        { name: 'Logs', category: 'app' },
-      ];
-      for (const dir of commonDirs) {
-        const dirPath = path.join(drive, dir.name);
+// 兼容未编译原生模块的开发环境，限制同时发出的文件查询数。
+async function readFolder(dir, minSize, signal) {
+  const row = { dirs: [], files: [], count: 0, error: 0 };
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    for (let i = 0; i < entries.length && !signal?.aborted; i += 12) {
+      await Promise.all(entries.slice(i, i + 12).map(async entry => {
+        if (entry.isDirectory()) return row.dirs.push(entry.name);
+        if (!entry.isFile()) return;
+        ++row.count;
         try {
-          await fsp.access(dirPath);
-          targets.push({
-            category: dir.category,
-            name: `${dl}盘 ${dir.name}`,
-            resolvedPath: dirPath,
-            driveLetter: dl,
-          });
-        } catch { /* 该目录在该盘符下不存在 */ }
+          const stat = await fs.lstat(dir + entry.name);
+          if (stat.isFile() && stat.size >= minSize) row.files.push(entry.name, stat.size, stat.mtimeMs);
+        } catch { row.error = 5; }
+      }));
+    }
+  } catch (err) { row.error = err.code === 'ENOENT' ? 3 : 5; }
+  return row;
+}
+
+function getRoots({ mode, drives, folder, deep }) {
+  const roots = new Map();
+  function add(dir, category, description, depth) {
+    const prefix = path.join(dir, path.sep);
+    if (!isExcludedPath(prefix)) roots.set(prefix.toLowerCase(), { prefix, category, description, depth });
+  }
+  if (folder) add(folder, 'large-file', '指定文件夹', Infinity);
+  else for (const drive of drives) {
+    if (mode === 'large') add(drive, 'large-file', '大文件', deep ? Infinity : 7);
+    else {
+      if (drive.toUpperCase() !== systemRoot.toUpperCase()) {
+        for (const name of ['Temp', 'Tmp', 'Cache', 'Logs']) {
+          add(path.join(drive, name), name.startsWith('T') ? 'temp' : 'app', name, 8);
+        }
+      }
+      // 系统临时目录和用户资料可能已迁移到另一盘，只扫描本次选中的位置。
+      for (const { dir, category, name } of targets) {
+        if (path.parse(dir).root.toUpperCase() === drive.toUpperCase()) {
+          add(dir, category, name, category === 'browser' ? 0 : 8);
+        }
       }
     }
   }
-
-  let completed = 0;
-  const total = targets.length;
-
-  for (const target of targets) {
-    if (cancelRequested) break;
-    const prefix = `[${target.driveLetter}] `;
-
-    onProgress({
-      current: completed,
-      total,
-      currentItem: `正在扫描 ${prefix}${target.name}...`,
-      phase: `正在扫描垃圾文件...`,
-    });
-
-    const items = await scanDirectoryRecursive(target.resolvedPath, target.category, target.name, 0);
-    allItems.push(...items);
-    totalSize += items.reduce((sum, i) => sum + i.size, 0);
-    completed++;
-
-    onProgress({
-      current: completed,
-      total,
-      currentItem: `已扫描 ${prefix}${target.name} (${items.length} 项)`,
-      phase: `正在扫描垃圾文件...`,
-      batchItems: items,
-    });
-  }
-
-  return { items: allItems, totalSize };
+  return [...roots.values()];
 }
 
-/**
- * 递归扫描目录 — 收集所有文件及其大小
- * @param {number} depth 当前递归深度
- */
-async function scanDirectoryRecursive(dirPath, category, sourceName, depth) {
-  if (depth > 8) return []; // 限制递归深度，防止无限递归
-  if (cancelRequested) return [];
-
+let sequence = 0;
+async function scan(options, notify = () => {}, signal) {
+  const start = performance.now();
+  const mode = options.mode;
+  const minSize = mode === 'large' ? (options.minMB ?? 50) * 1048576 : 1024;
+  const engine = native && !options.compatible ? native : null;
+  const roots = getRoots(options);
+  const entryPoints = mode === 'quick' ? new Set(roots.map(root => root.prefix.toLowerCase())) : null;
+  const id = ++sequence;
   const items = [];
-  let entries;
-  try {
-    entries = await fsp.readdir(dirPath, { withFileTypes: true });
-  } catch {
-    return items; // 权限不足等，静默跳过
-  }
+  let reused = 0, visited = 0, skipped = 0, totalSize = 0, directories = 0, last = -Infinity;
+  const stats = () => ({
+    mode, visited, reused, directories, skipped, totalSize, matches: items.length,
+    engine: engine ? 'native' : 'node', elapsedMs: Math.round(performance.now() - start),
+  });
 
-  for (const entry of entries) {
-    if (cancelRequested) break;
-    const fullPath = path.join(dirPath, entry.name);
-    if (ruleEngine.isExcludedPath(fullPath)) continue;
-
+  // 子目录由枚举器过滤联接和链接；对直接传入的入口另做校验。
+  const queue = [];
+  await Promise.all(roots.map(async root => {
     try {
-      if (entry.isFile()) {
-        const stat = await fsp.stat(fullPath);
-        // 跳过空文件和系统文件
-        if (stat.size === 0) continue;
-        if (stat.size < 1024 && category !== 'large-file') continue; // <1KB 跳过
-
-        const safety = ruleEngine.evaluate(fullPath, stat.size, category, { mtimeMs: stat.mtimeMs });
-        items.push({
-          id: makeId('scan'),
-          name: entry.name,
-          path: fullPath,
-          category,
-          size: stat.size,
-          safety,
-          description: sourceName,
-        });
-      } else if (entry.isDirectory()) {
-        // 对临时目录递归查找文件
-        if (category === 'temp' || category === 'system' || category === 'app') {
-          const subItems = await scanDirectoryRecursive(fullPath, category, sourceName, depth + 1);
-          items.push(...subItems);
-        }
+      const [resolved, stat] = await Promise.all([
+        fs.realpath(root.prefix), fs.lstat(root.prefix, { bigint: true }),
+      ]);
+      if (!stat.isDirectory() || path.join(resolved, path.sep).toLowerCase() !== root.prefix.toLowerCase()) {
+        ++skipped;
+        return;
       }
-    } catch {
-      // 权限不足等
+      // Windows 的目录监听会随原目录一起移动，需区分同路径下重新创建的目录。
+      root.identity = stat.dev + ':' + stat.ino + ':' + stat.birthtimeNs;
+      queue.push(root);
+    } catch (err) {
+      if (mode === 'large' || err.code !== 'ENOENT') ++skipped;
+    }
+  }));
+  if (mode === 'large' && !queue.length) throw new Error('无法读取所选位置，请重新选择磁盘或文件夹');
+
+  const cache = engine && index.prepare(mode, queue, minSize, options.refresh);
+  for (const job of queue) {
+    const split = job.prefix.length === 3;
+    if (cache && cache.observe(job.prefix, !split)) job.branch = split ? '' : job.prefix;
+  }
+  // 分批广度优先遍历，保留事件循环处理取消和窗口交互的机会。
+  const batchSize = engine ? 512 : 4;
+  let head = 0;
+  while (head < queue.length && !signal?.aborted) {
+    const batch = queue.slice(head, head + batchSize);
+    head += batch.length;
+    const rows = [];
+    const missing = [];
+    const keys = [];
+    for (let i = 0; i < batch.length; ++i) {
+      const job = batch[i];
+      if (job.branch && cache.handles.get(job.branch)) {
+        keys[i] = job.prefix.toLowerCase();
+        rows[i] = cache.rows.get(keys[i]);
+      }
+      if (rows[i]) ++reused;
+      else missing.push(i);
+    }
+    if (missing.length) {
+      const paths = missing.map(i => batch[i].prefix);
+      const fresh = engine ? await engine.read(paths, minSize)
+        : await Promise.all(paths.map(dir => readFolder(dir, minSize, signal)));
+      missing.forEach((i, n) => {
+        rows[i] = fresh[n];
+        if (keys[i] && cache.handles.size && !rows[i].error) cache.rows.set(keys[i], rows[i]);
+      });
+    } else if (performance.now() - last > 20) {
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    if (signal?.aborted) break;
+    for (let index = 0; index < rows.length; index++) {
+      const { prefix, category, depth, description, branch } = batch[index];
+      const { dirs, files, count, error } = rows[index];
+      visited += count;
+      ++directories;
+      if (error && error !== 2) ++skipped;
+      if (depth > 0) for (const name of dirs) {
+        const child = prefix + name + path.sep;
+        if (isExcludedPath(child) || entryPoints?.has(child.toLowerCase())) continue;
+        const source = branch === '' ? (cache.observe(child) ? child : undefined) : branch;
+        queue.push({ prefix: child, category, description, branch: source, depth: depth - 1 });
+      }
+      for (let n = 0; n < files.length; n += 3) {
+        const name = files[n], size = files[n + 1], mtimeMs = files[n + 2];
+        // 根目录的分页、休眠等系统文件不属于大文件清理候选。
+        if (prefix.length === 3 && name.toLowerCase().endsWith('.sys')) continue;
+        const filePath = prefix + name;
+        if (prefix.length === 3 && isExcludedPath(filePath)) continue;
+        const safety = evaluate(filePath, size, category, { mtimeMs });
+        items.push({ id: id + ':' + items.length, name, path: filePath, category, description, size, safety, mtimeMs });
+        totalSize += size;
+      }
+    }
+    if (cache && (cache.rows.size > 120000 || items.length > 100000)) cache.stop();
+    if (head >= 4096 && head * 2 > queue.length) { queue.splice(0, head); head = 0; }
+    if (performance.now() - last >= 90) {
+      last = performance.now();
+      notify({ ...stats(), currentItem: batch[0].prefix, recent: items.slice(-4) });
     }
   }
-
-  return items;
+  if (signal?.aborted && cache) cache.stop();
+  return { ...stats(), items, cancelled: !!signal?.aborted };
 }
 
-/**
- * 大文件扫描 — 递归遍历目录，收集 >50MB 的文件（多盘版）
- * @param {function} onProgress 进度回调
- * @param {string[]} [drives=['C:\\']] 要扫描的盘符列表
- */
-async function startLargeFileScan(onProgress, drives = ['C:\\']) {
-  cancelRequested = false;
-  const largeFiles = [];
-  let scanned = 0;
-
-  // 收集所有选中盘符的第一层非排除目录
-  const dirsToScan = [];
-  for (const root of drives) {
-    try {
-      const entries = await fsp.readdir(root, { withFileTypes: true });
-      for (const entry of entries) {
-        const fullPath = path.join(root, entry.name);
-        if (ruleEngine.isExcludedPath(fullPath)) continue;
-        if (entry.isDirectory()) dirsToScan.push(fullPath);
-      }
-    } catch { /* 权限不足 */ }
-  }
-
-  const total = dirsToScan.length;
-  const MIN_SIZE = 50 * 1024 * 1024; // 50MB
-
-  for (const dir of dirsToScan) {
-    if (cancelRequested) break;
-    scanned++;
-
-    onProgress({
-      current: scanned, total,
-      currentItem: `扫描: ${dir}`,
-      phase: `扫描大文件 ${scanned}/${total}`,
-    });
-
-    const files = await findLargeFiles(dir, MIN_SIZE, 0);
-    largeFiles.push(...files);
-
-    // 该目录的大文件批次，用于前端实时展示
-    onProgress({
-      current: scanned, total,
-      currentItem: `已扫描: ${path.basename(dir)}`,
-      phase: `扫描大文件 ${scanned}/${total}`,
-      batchItems: files,
-    });
-  }
-
-  return largeFiles;
-}
-
-/**
- * 递归查找大文件
- */
-async function findLargeFiles(dirPath, minSize, depth) {
-  if (depth > 6) return [];
-  if (cancelRequested) return [];
-  const results = [];
-
-  let entries;
-  try {
-    entries = await fsp.readdir(dirPath, { withFileTypes: true });
-  } catch {
-    return results;
-  }
-
-  for (const entry of entries) {
-    if (cancelRequested) break;
-    const fullPath = path.join(dirPath, entry.name);
-    if (ruleEngine.isExcludedPath(fullPath)) continue;
-
-    try {
-      if (entry.isDirectory()) {
-        const sub = await findLargeFiles(fullPath, minSize, depth + 1);
-        results.push(...sub);
-      } else if (entry.isFile()) {
-        const stat = await fsp.stat(fullPath);
-        if (stat.size >= minSize) {
-          results.push({
-            id: makeId('lf'),
-            name: entry.name,
-            path: fullPath,
-            category: 'large-file',
-            size: stat.size,
-            safety: ruleEngine.evaluate(fullPath, stat.size, 'large-file', { mtimeMs: stat.mtimeMs }),
-            description: stat.mtime ? stat.mtime.toLocaleDateString() : '',
-          });
-        }
-      }
-    } catch { /* 权限不足跳过 */ }
-  }
-  return results;
-}
-
-function cancelScan() {
-  cancelRequested = true;
-}
-
-module.exports = { startScan, startLargeFileScan, cancelScan };
+module.exports = { scan, detectDrives };

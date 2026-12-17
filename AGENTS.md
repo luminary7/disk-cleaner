@@ -1,80 +1,35 @@
 # AGENTS.md
 
-This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
+本仓库是 Windows x64 桌面应用「我的磁盘怎么红红的，是要谈恋爱了吗」。2.1 用同一套界面承载快速扫描、逐项清理、大文件分析和 AI 辅助。详细说明见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
-## 项目概述
-
-Electron + React 桌面应用，用于 Windows C 盘智能清理。提供极简（一键扫描/清理）和高级（分类图表、大文件分析、AI 辅助）两种模式。
-
-## 常用命令
+## 本地命令
 
 ```bash
-npm run dev              # Vite 开发服务器（仅浏览器）
-npm run electron:dev     # 完整 Electron 开发模式（Vite + Electron 并发）
-npm run build            # Vite 生产构建
-npm run electron:build   # 完整 Electron 构建打包（electron-builder）
-npm run preview          # Vite 预览构建产物
+npm ci
+npm run build:native      # 在 Windows 上编译只读目录枚举模块
+npm run electron:dev      # 完整应用
+npm run dev               # 仅网页预览，没有磁盘权限
+npm run typecheck
+npm test                  # 规则、枚举、失效、取消、AI 与更新状态
+npm run build             # 仅构建渲染进程
+npm run verify:ui         # 构建后在隔离窗口验证模拟清理流程
+npm run electron:build    # 构建 x64 安装包并校验，不发布
+npm run verify:release    # 复核已有发布文件
 ```
 
-## 技术栈
+## 模块边界
 
-- **框架:** Electron (contextIsolation + preload 桥接)
-- **前端:** React 19 + TypeScript + Ant Design 6 + ECharts
-- **动画:** GSAP (粒子背景 / 页面过渡动效)
-- **构建:** Vite 8 + electron-builder 27
-- **无测试框架**
+- Electron 和 React 19 通过 preload 白名单通信。保持 contextIsolation、sandbox 开启，渲染进程不使用 Node.js。IPC 通道名采用 `模块:动作`，桥接名使用 camelCase，类型同步到 `src/vite-env.d.ts`。
+- `native/directory.cpp` 只枚举目录、大小、时间戳和驱动器信息。`electron/scanner.js` 决定范围与深度，提供 Node 兼容路径，`electron/scan-index.js` 管理短期索引。
+- `electron/scan-targets.js` 是标准扫描目录的唯一清单，`electron/rule-engine.js` 负责本地分级和原因。同步检查 `src/pages/ScanRules.tsx`。
+- `electron/operations.js` 保存扫描快照和任务状态，`electron/file-operator.js` 执行回收、还原与系统还原点操作。`electron/updater.js` 管理 GitHub 更新。
+- `src/App.tsx` 协调导航、任务与两组结果。`Home.tsx` 负责首页和范围选择，`Results.tsx` 复用同一个虚拟列表，`SpaceOverview.tsx` 从已有结果计算统计。其余页面按需要加载。
+- 样式使用 `src/index.css`、`src/workspace.css` 和 `src/themes.css`。原版默认主题、三套可选猫猫主题与分层猫咪见 `src/components/Cats.tsx`。保留跟随系统、减少动效、关闭音效与低透明度适配。代码注释使用中文。
 
-## 架构概览
+## 清理与验证
 
-```
-electron/           # 主进程（Node.js）
-  main.js           #   窗口管理 + IPC 注册
-  preload.js        #   contextBridge 暴露 API 到渲染进程
-  scanner.js        #   缓存目录/大文件递归扫描引擎
-  rule-engine.js    #   内置安全规则（排除列表 + 安全等级判断）
-  ai-provider.js    #   OpenAI 兼容 API 客户端
-  file-operator.js  #   文件移至回收站 + 系统还原点创建
-  file-detail.js    #   单文件元信息获取
-  store.js          #   JSON 文件持久化（设置/presets）
-  logger.js         #   操作日志写入与读取
-
-src/                # 渲染进程（React）
-  pages/
-    SimpleMode.tsx  #   极简模式（idle/scanning/scan-done/cleaning/clean-done/error 六阶段 UI）
-    AdvancedMode.tsx #  高级模式（侧边导航 + 多标签页）
-    SpaceOverview.tsx # 空间概览（ECharts 饼图 + Top 10）
-    CleanItems.tsx  #   逐项清理（安全等级标记 + 勾选删除）
-    LargeFiles.tsx  #   大文件分析（类型筛选 + AI 分析 + 单文件详情）
-    AIAssistant.tsx #   AI 助手配置（preset/custom 模式 + 预设管理）
-  store/
-    AppContext.tsx   #   Context + useReducer 全局状态
-  components/
-    ParticleBackground.tsx # GSAP Canvas 粒子动画背景
-  vite-env.d.ts     #   全局类型定义（ScanItem/CleanResult/ElectronAPI 等）
-```
-
-## 关键数据流
-
-**扫描流程:** 前端调用 `window.electronAPI.startScan()` → IPC invoke → `scanner.js` 递归遍历预定义目录 → 每条文件经过 `rule-engine.js` 判定 `safe/caution/keep` → `onScanProgress` 实时推送批次结果到渲染进程 → 扫描完成回传完整结果
-
-**清理流程:** 前端调用 `window.electronAPI.executeClean(items)` → IPC invoke → `file-operator.js` 逐条移至回收站（`shell.trashItem`）+ 可选创建系统还原点 → `logger.js` 写操作日志 → IPC 推送进度和完成事件
-
-## 类型系统
-
-全局类型定义在 [src/vite-env.d.ts](src/vite-env.d.ts)，通过 `declare global` 共享。核心类型：
-- `ScanItem` — id/name/path/category/size/safety
-- `ElectronAPI` — 所有 IPC 桥接方法签名
-- `AIConfig` / `SingleFileAnalysis` — AI 相关类型
-
-`window.electronAPI` 通过 preload.js 的 `contextBridge.exposeInMainWorld` 注入，仅在 Electron 环境中可用。
-
-## 重要约定
-
-- **注释使用中文**
-- **所有删除操作默认移至回收站**（`shell.trashItem`），不直接删除
-- **安全双校验**: `rule-engine.js` 的 `isExcludedPath` 在扫描时跳过 + 删除时再次校验
-- **IPC 通道命名规范**: `模块名:动作`（如 `scan:start`、`clean:execute`、`ai:chat`）
-- **preload.js 方法命名**: camelCase（如 `startScan`、`executeClean`）
-- **安全等级**: `safe`（可安全删除）/ `caution`（谨慎删除）/ `keep`（建议保留）
-- **状态管理**: 使用 React Context + `useReducer`，无外部状态库
-- **极简模式阶段**: idle → scanning → scan-done → cleaning → clean-done（或 error）
+- 扫描跳过受保护路径和链接。`safe` 可以默认勾选，`caution` 需确认，`keep` 禁止清理。AI 只能提高风险等级。
+- 清理只接受主进程仍持有的扫描编号。操作前复核真实路径、文件类型、大小、修改时间和安全等级。用户文件只能通过 `shell.trashItem` 回收。
+- 取消后只尝试还原本批成功项。不要凭文件名猜测，不覆盖原位置已有文件。回收字节数不等于已经释放的空间。
+- 测试使用独立样本、模拟回收站及模拟 AI，不对用户文件执行真实清理。改扫描器时比较命中集合、分级和时间，完整重扫与增量刷新分别测量。
+- 默认命令只生成本地构建。发布与上传需要用户明确授权。

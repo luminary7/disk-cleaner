@@ -1,0 +1,333 @@
+/* 主题选择器中的缩略图也使用同一套主题变量。 */
+:root, [data-theme="classic"] {
+  color-scheme: light;
+  --wallpaper: url('./assets/aurora.webp');
+  --ink: #172745;
+  --muted: #536783;
+  --accent: #145ecf;
+  --tint: #2379fa19;
+  --green: #067856;
+  --orange: #a25800;
+  --red: #c52945;
+  --line: #36537c20;
+  --edge: #ffffffc7;
+  --glass: #ffffff90;
+  --surface: #ffffffba;
+  --solid: #f7faff;
+  --white: #fff;
+  --hover: #3871b910;
+  --shadow: 0 13px 40px #254e8412, 0 3px 9px #32568908, inset 0 1px 1px #fff9;
+  --main: #1464ed;
+  --shine: #3385ff;
+  --base: #1260e1;
+  --bar: #2875f7;
+  --title-red: #f53c52;
+  --chart-main: #3081fa;
+  --chart-next: #32bdad;
+  --ornament: 50% 100%;
+}
+:root[data-theme="classic"][data-appearance="dark"] {
+  color-scheme: dark;
+  --ink: #f3f7ff;
+  --muted: #b2c4df;
+  --accent: #90c5ff;
+  --tint: #499bff2e;
+  --green: #5be2bd;
+  --orange: #ffca79;
+  --red: #ff99a7;
+  --line: #b2d4ff24;
+  --edge: #d6e8ff35;
+  --glass: #13243c80;
+  --surface: #14243bcc;
+  --solid: #19273d;
+  --white: #2b3c58;
+  --hover: #aed2ff16;
+  --shadow: 0 12px 30px #050d241f, inset 0 1px 1px #e2f7ff11;
+  --title-red: #ff7288;
+}
+[data-theme="strawberry"] {
+  color-scheme: light;
+  --wallpaper: url('./assets/themes/milk.webp');
+  --ink: #412323;
+  --muted: #745457;
+  --accent: #ba1738;
+  --tint: #ef3f6419;
+  --main: #e1153e;
+  --shine: #ff7386;
+  --base: #bc062b;
+  --bar: #77ae38;
+  --title-red: #ed153a;
+  --green: #007455;
+  --orange: #a45007;
+  --red: #bd1236;
+  --line: #91364c27;
+  --edge: #fffc;
+  --glass: #fffdfb89;
+  --surface: #fffdfbd6;
+  --solid: #fff7f7;
+  --white: #fff;
+  --hover: #ba2b4e0e;
+  --shadow: 0 14px 40px #ab445113, 0 3px 8px #a74a5410, inset 0 1px 2px #fffc;
+  --chart-main: #fa5675;
+  --chart-next: #29b9aa;
+  --drive-x: 0%;
+  --ornament: 0% 50%;
+  --marker: 100% 100%;
+  --hardware: none;
+}
+[data-theme="mint"] {
+  color-scheme: light;
+  --wallpaper: url('./assets/themes/lagoon.webp');
+  --ink: #073840;
+  --muted: #305e64;
+  --accent: #006772;
+  --tint: #008d981b;
+  --main: #00838e;
+  --shine: #27e4db;
+  --base: #006975;
+  --bar: #01bcb5;
+  --title-red: #e51136;
+  --green: #006a49;
+  --orange: #a44b00;
+  --red: #be1436;
+  --line: #116b702d;
+  --edge: #ffffffe0;
+  --glass: #ebffff79;
+  --surface: #f5ffffd6;
+  --solid: #f0fffe;
+  --white: #fff;
+  --hover: #108f990f;
+  --shadow: 0 12px 38px #04616b18, inset 0 2px 3px #fffd, inset 0 -2px 8px #0bbdc72b;
+  --chart-main: #00aeb0;
+  --chart-next: #4a88ee;
+  --drive-x: 50%;
+  --ornament: 50% 50%;
+  --marker: 50% 50%;
+  --hardware: hue-rotate(206deg) brightness(1.04);
+}
+[data-theme="moon"] {
+  color-scheme: dark;
+  --wallpaper: url('./assets/themes/night.webp');
+  --ink: #f8f7ff;
+  --muted: #cdcff2;
+  --accent: #c6c7ff;
+  --tint: #9eabff31;
+  --main: #334ee6;
+  --shine: #88a7ff;
+  --base: #242ec4;
+  --bar: #a188ff;
+  --title-red: #ff546b;
+  --green: #72ecc9;
+  --orange: #ffcd7a;
+  --red: #ff9caf;
+  --line: #c0c0ff33;
+  --edge: #c6c8ff6e;
+  --glass: #434e9b53;
+  --surface: #202755cf;
+  --solid: #212652;
+  --white: #363f7b;
+  --hover: #c6ceff14;
+  --shadow: 0 16px 42px #07083e2e, inset 0 1px 2px #eceaff63, inset 0 -1px 12px #acb6ff17;
+  --chart-main: #a28bff;
+  --chart-next: #47d9ca;
+  --drive-x: 100%;
+  --ornament: 100% 50%;
+  --marker: 100% 50%;
+  --hardware: hue-rotate(-81deg) saturate(1.5) brightness(.94);
+}
+
+/* 软糖猫趴在独立的硬盘层上，按压只改变猫本身。 */
+.charm {
+  display: block; aspect-ratio: 1; flex: none; background: url('./assets/themes/trinkets.webp') var(--ornament) / 300% 300% no-repeat;
+}
+.playground { align-self: stretch; display: grid; place-items: center; container-type: size; overflow: clip; overflow-clip-margin: 15px; }
+.mascot { width: min(95cqw, 105cqh); border-radius: 46%; -webkit-tap-highlight-color: transparent; }
+.mascot:active:not(:disabled) { transform: none; }
+.cat-scene { position: relative; display: block; width: 100%; aspect-ratio: 1.1; isolation: isolate; pointer-events: none; }
+.cat-scene i { position: absolute; }
+.ssd {
+  width: 93%; left: 3.5%; bottom: 5%; aspect-ratio: 2.33; background: url('./assets/themes/plinth.webp') center/contain no-repeat;
+  filter: var(--hardware);
+}
+.cat-scene::before {
+  content: ''; position: absolute; bottom: 6%; width: 78%; height: 11%; left: 11%;
+  background: #83324c44; border-radius: 100%; filter: blur(12px);
+}
+.jelly {
+  left: 6%; width: 85%; bottom: 30%; aspect-ratio: 1.5; background: url('./assets/themes/cat.webp') center/contain no-repeat;
+  transform-origin: 50% 96%; filter: drop-shadow(0 5px 4px #b1133d45); transition: transform .16s ease-out;
+}
+.mascot:hover .jelly { transform: scale(1.01,.983); }
+.mascot:active .jelly { transform: scale(1.12,.76); transition-duration: .09s; }
+.cat-heart { background-position: 0 100%; top: 1%; right: 7%; width: 17%; }
+.bubbles { background-position: 50% 100%; left: 0; top: 26%; width: 15%; transform: rotate(-22deg); }
+.detail-one { width: 25%; right: -1%; bottom: 1%; transform: rotate(-16deg); filter: drop-shadow(0 5px 4px #a723362f); }
+.detail-two, .detail-three, .moon, .orbit { display: none; }
+@scope ([data-theme="mint"]) to ([data-theme]) {
+  .cat-scene::before { background: #09899955; }
+  .detail-one { width: 24%; right: -8%; bottom: 3%; transform: rotate(9deg); }
+  .detail-two { display: block; width: 26%; left: -9%; top: -3%; transform: scaleX(-1) rotate(7deg); }
+  .detail-three { display: block; width: 12%; right: -7%; top: 32%; background-position: 50% 100%; }
+  .mascot { width: min(88cqw, 95cqh); }
+  .orbit {
+    display: block; width: 122%; left: -11%; top: 42%; height: 72%;
+    background: url('./assets/themes/water.webp') center / 100% 100% no-repeat;
+  }
+}
+@scope ([data-theme="moon"]) to ([data-theme]) {
+  .cat-scene::before { background: #ae9bff99; }
+  .moon {
+    display: block; width: 125%; left: -12%; top: -15%; aspect-ratio: 1;
+    background: url('./assets/themes/luna.webp') center/contain no-repeat;
+    filter: drop-shadow(0 0 12px #ac95ffad);
+  }
+  .orbit {
+    display: block; width: 130%; left: -15%; top: 48%; height: 36%; transform: rotate(-13deg);
+    border-radius: 50%; border: 1px solid #ebdbffea; box-shadow: 0 0 7px #9385ffb0;
+  }
+  .detail-one, .detail-two, .detail-three {
+    display: block; width: 13%; transform: none; filter: drop-shadow(0 0 6px #ffc66773);
+  }
+  .detail-one { left: -9%; top: 3%; }
+  .detail-two { width: 9%; right: -12%; top: 78%; }
+  .detail-three { width: 7%; right: -12%; top: 23%; }
+  .mascot { width: min(82cqw, 77cqh); }
+  .jelly { filter: drop-shadow(0 4px 5px #af1a5e85); }
+}
+.brand-icon, .about-art { width: 54px; flex: none; position: relative; app-region: no-drag; }
+.brand-icon:hover { transform: rotate(-6deg); }
+.brand-icon:active:not(:disabled) { transform: scale(.92); }
+.brand-icon .cat-scene::before, .brand-icon .orbit, .brand-icon .detail-two, .brand-icon .detail-three { display: none; }
+.brand-icon .moon { width: 103%; top: -5%; left: 1%; }
+.brand-icon .detail-one { left: auto; right: 0; bottom: 0; top: auto; }
+.brand-icon .cat-scene { width: 95%; }
+.brand-icon .cat-heart { width: 16%; }
+.charm.drive-art { background-position: var(--drive-x) 0; mask-image: radial-gradient(ellipse, black 61%, transparent 76%); }
+[data-theme="moon"] .drive[aria-pressed=true] {
+  border-color: #d6d6ff; background: #686ddf40;
+  box-shadow: inset 0 0 15px #b6a9ff33, 0 0 4px #a9a1ffba;
+}
+[data-theme="moon"] .drive[aria-pressed=true] .tick { background: #5668ea; box-shadow: 0 0 7px #8da6ffba; }
+[data-theme="moon"] .drive .meter.full > div { box-shadow: 0 0 9px #ff6d87a8; }
+[data-theme="moon"] .drive .meter:not(.full) > div { box-shadow: 0 0 9px #897ffda8; }
+.brand-icon .jelly { filter: drop-shadow(0 1px 2px #85273d44); }
+
+/* 还原原版玻璃背景和图标。共用旧插画的坐标，按压时只让猫和爱心移动。 */
+.classic-scan { display: none; }
+:root[data-theme="classic"] body::before { opacity: 1; }
+:root[data-theme="classic"] body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 84% 24%, #ffdddf75, transparent 33%), linear-gradient(135deg, #fff0 55%, #ffffff3b);
+}
+:root[data-theme="classic"][data-appearance="dark"] body::before { filter: brightness(.47) saturate(1.85); }
+:root[data-theme="classic"][data-appearance="dark"] body::after {
+  background: radial-gradient(ellipse at 82% 24%, #c7547c38, transparent 36%), linear-gradient(148deg, #071633ee 0%, #102843a6 57%, #0b16374d 100%);
+}
+@scope ([data-theme="classic"]) to ([data-theme]) {
+  .cat-scene { aspect-ratio: 5 / 4; }
+  .cat-scene::before, .cat-scene .detail-one, .cat-scene .bubbles { display: none; }
+  .mascot { width: min(100cqw, 115cqh); filter: drop-shadow(0 15px 13px #4966a223); }
+  .cat-scene .jelly, .cat-scene .ssd {
+    inset: 0; width: 100%; height: 100%; filter: none;
+    background: url('./assets/hong.webp') center / contain no-repeat;
+  }
+  .cat-scene .ssd { clip-path: polygon(0 53%, 13% 56%, 16% 59%, 45% 61%, 60% 64%, 83% 60%, 85% 55%, 100% 55%, 100% 100%, 0 100%); }
+  .cat-scene .jelly {
+    transform-origin: 49% 64%;
+    clip-path: polygon(0 0, 73% 0, 73% 9%, 76% 16%, 100% 16%, 100% 52%, 85% 56%, 83% 60%, 75% 64%, 60% 65%, 56% 69%, 49% 69%, 45% 66%, 44% 63%, 28% 61%, 25% 64%, 19% 65%, 14% 62%, 13.8% 56%, 0 54%);
+  }
+  .cat-scene .cat-heart {
+    left: 73%; top: 0; width: 14%; height: 16%; background: url('./assets/hong.webp') 84.884% 0 / 714.286% 625% no-repeat;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 21.43% 100%, 0 56.25%);
+  }
+  .sidebar nav > button[aria-current] { background: var(--surface); box-shadow: 0 4px 12px #4a73a313, inset 0 0 0 1px var(--edge); }
+  .sidebar nav > button[aria-current]::after, .drive .meter .charm, .page-header .helper, .cat-scan { display: none; }
+  .classic-scan { display: block; }
+  .primary { border-color: #2875ee; box-shadow: inset 0 1px 2px #ffffff66, 0 5px 13px #1469f02b; }
+  .big.primary { box-shadow: inset 0 1px 3px #fff8, 0 10px 22px #176cf438, 0 3px 6px #1455c515; }
+  .drive[aria-pressed=true] { box-shadow: inset 0 0 0 1px #448dff5e; border-color: #428cfdbc; }
+  .drive .meter { margin: 10px 0 7px; }
+  .drive .meter > div { box-shadow: none; }
+  .drive .meter:not(.full) > div { background: linear-gradient(90deg, #2875f7, #4eaafa); }
+  .charm.drive-art, :scope[data-theme="classic"] > .charm { background: url('./assets/ui-kit/disk-drive.webp') center / contain no-repeat; mask: none; }
+  .helper.helper-quick { background: url('./assets/ui-kit/safe-clean.webp') center / contain no-repeat; }
+  .helper.helper-large { background: url('./assets/ui-kit/large-file.webp') center / contain no-repeat; }
+  .helper.helper-ai { background: url('./assets/ui-kit/ai-analysis.webp') center / contain no-repeat; }
+  .helper.helper-history { background: url('./assets/ui-kit/scan-state.webp') center / contain no-repeat; }
+  .scan-art .helper { background: url('./assets/hong.webp') center / contain no-repeat; }
+  @media (min-width: 1071px) {
+    .sidebar nav > button:not([aria-current]) { font-size: 15px; font-weight: 500; }
+    .drive .drive-art:not(.dialog-content *) { width: 62px; }
+    .drive:only-child .drive-art { width: 84px; }
+  }
+}
+
+/* 每个工具页都有对应的小助手。 */
+.helper {
+  display: inline-block; width: 65px; aspect-ratio: 1; flex: none;
+  background: url('./assets/themes/helpers.webp') 0 0 / 300% 200% no-repeat;
+  filter: drop-shadow(0 4px 5px color-mix(in srgb, var(--accent) 14%, transparent));
+}
+.helper-large { background-position: 50% 0; }
+.helper-ai { background-position: 100% 0; }
+.helper-rules { background-position: 0 100%; }
+.helper-history { background-position: 50% 100%; }
+.helper-overview { background-position: 100% 100%; }
+.page-header .helper { margin-block: -6px; }
+.empty .tile:has(.helper) { background: none; width: 115px; height: 115px; }
+.empty .helper, .scan-art .helper { width: 100%; }
+.page-rules .policy { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.page-changes .release[open] { border-color: color-mix(in srgb, var(--accent) 30%, var(--edge)); }
+.page-changes summary { padding-right: 6px; }
+
+/* 换肤快捷入口和设置预览 */
+.theme-shortcuts { display: flex; align-items: center; justify-content: center; gap: 7px; margin: auto 0 9px; padding-top: 20px; }
+.theme-shortcuts button {
+  width: 35px; height: 35px; border-radius: 13px; border: 1px solid var(--edge);
+  background: var(--solid) var(--wallpaper) center/cover; box-shadow: 0 3px 9px #33335114;
+}
+.theme-shortcuts .charm { width: 28px; }
+.theme-shortcuts button:hover { transform: translateY(-3px); }
+.theme-shortcuts [aria-pressed=true], .theme-choice[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-shortcuts button:focus-visible, .theme-choice:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.theme-heading { min-height: 41px; }
+.theme-gallery { margin: 20px 0 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.theme-choice {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; place-items: center; position: relative; color: var(--ink); gap: 5px; padding: 12px 6px 8px;
+  background: var(--solid) var(--wallpaper) center / cover; border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--edge);
+}
+.theme-choice .cat-scene { width: min(67%, 119px); transition: transform .18s ease; }
+.theme-choice[data-theme="moon"] .cat-scene { width: min(54%, 98px); margin-block: auto; }
+.theme-choice span:last-of-type { font-size: 14px; font-weight: 600; border-radius: 18px; padding: 3px 12px; background: var(--glass); }
+.theme-choice .tick { position: absolute; right: 8px; top: 8px; color: white; background: var(--main); }
+.theme-choice:hover .cat-scene { transform: translateY(-3px); }
+@media (max-height: 710px) {
+  .theme-shortcuts { margin-bottom: 2px; padding-top: 5px; }
+}
+@media (max-height: 599px), (max-width: 839px) {
+  .theme-shortcuts { display: none; }
+  .nav-settings { margin-top: auto; }
+}
+@media (max-width: 1070px) {
+  .theme-shortcuts { gap: 6px; }
+  .theme-shortcuts button { width: 28px; height: 30px; }
+  .brand-icon { width: 44px; }
+  .page-header .helper { width: 52px; }
+}
+@media (max-width: 900px) {
+  .theme-gallery { gap: 11px; }
+  .theme-choice span:last-of-type { font-size: 13px; padding-inline: 6px; }
+  .page-header .helper { width: 45px; }
+}
+@media (max-width: 839px) {
+  .brand { padding-inline: 0; }
+  .brand-icon { width: 40px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .theme-choice span:last-of-type { background: var(--solid); }
+  [data-theme="moon"] .drive[aria-pressed=true] { background: var(--solid); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot:hover .jelly, .mascot:active .jelly, .brand-icon:hover, .theme-choice:hover .cat-scene { transform: none; }
+  .mascot:active .cat-heart { filter: brightness(1.3); }
+}

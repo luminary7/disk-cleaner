@@ -18,11 +18,11 @@ import 'dotenv/config';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const releaseDir = path.join(root, 'release');
 
 // 1. 读取当前版本号
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'));
 const version = pkg.version;
+const releaseDir = path.join(root, pkg.build.directories.output);
 console.log(`📦 当前版本: v${version}`);
 
 // 2. 构建

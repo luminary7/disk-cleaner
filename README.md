@@ -1,100 +1,108 @@
-# 我的磁盘怎么红红的，是要谈恋爱了吗
+<h1 align="center">我的磁盘怎么红红的，是要谈恋爱了吗？</h1>
 
-> Windows C 盘智能清理工具 — 极简一键清理 × AI 辅助分析
+<p align="center"><strong>找出悄悄占空间的文件，清不清，你说了算。</strong></p>
 
-## 功能
+<p align="center">
+  <a href="https://github.com/luminary7/disk-cleaner/releases/download/v2.1.1/NoRedDisk-Setup-2.1.1.exe"><strong>下载 Windows x64 安装包 · v2.1.1</strong></a>
+  · <a href="https://github.com/luminary7/disk-cleaner/releases/latest">更新说明</a>
+  · <a href="https://github.com/luminary7/disk-cleaner/issues">反馈问题</a>
+  · <a href="DEVELOPMENT.md">开发文档</a>
+</p>
 
-**极简模式（Simple Mode）**
-- 一键扫描缓存目录，自动分级安全/谨慎/保留
-- 一键清理所有可安全删除的文件
+**磁盘红红** 是一款 Windows 多盘清理工具。C 盘快满了，先看哪些缓存可以清，再找出占空间的旧安装包、视频和模型。扫描只在本机读取文件信息，**无需配置 AI**。你确认后，选中的文件才会移至 Windows 回收站。
 
-**高级模式（Advanced Mode）**
-- **空间概览** — ECharts 饼图展示各类目占用 + Top 10 大文件
-- **逐项清理** — 按安全等级筛选，选择性清理
-- **大文件分析** — 递归扫描用户盘，支持类型筛选 + AI 分析
-- **AI 助手** — 接入 OpenAI 兼容 API（DeepSeek / MiniMax / SiliconFlow 等），智能建议清理策略
+![磁盘红红首页，可勾选多个磁盘，快速扫描或查找大文件](docs/v2.1/classic.webp)
 
-**安全机制**
-- 内置规则引擎（排除系统关键路径、安全等级判定）
-- 所有删除默认移至回收站，支持创建系统还原点
-- 删除前双重校验（扫描时 + 执行时）
+> 本页截图使用演示数据。v2.1.1 安装包未做代码签名。可在 [发布页](https://github.com/luminary7/disk-cleaner/releases/tag/v2.1.1) 核对 SHA-256。
 
-**自动更新**
-- 基于 electron-updater + GitHub Releases 自动检测更新
+## 第一次用，先从 C 盘开始
 
-## 技术栈
+1. **查缓存。** 在首页勾选系统盘，点「快速扫描」。展开「类型与来源」，看看浏览器、微信、QQ 等各占了多少空间。只有符合规则的「可清理」项会默认勾选。
+2. **看明细。** 点文件名查看完整路径、修改时间和判断理由。拿不准就点文件夹图标，在资源管理器里看一眼。按 `Ctrl + F` 可以搜应用、文件名或路径。
+3. **核对再回收。** 点「移至回收站」，在确认窗口逐项「跳过」，也可以点「只留可清理项」。这一步仍可取消。
+4. **想撤销时先别清空回收站。** 在完成窗口点「撤销本次清理」，或从「清理记录」尝试还原本次会话的最近一批。重启后请到 Windows 回收站查看。
 
-| 层面 | 技术选型 |
-|------|---------|
-| 框架 | Electron 42 (contextIsolation + preload) |
-| 前端 | React 19 + TypeScript + Ant Design 6 |
-| 图表 | ECharts 6 |
-| 动画 | GSAP（粒子背景 / 页面过渡） |
-| 构建 | Vite 8 + electron-builder 26 |
-| 自动更新 | electron-updater (GitHub Provider) |
-| AI | 兼容 OpenAI 格式 API |
+| 按来源看缓存 | 按类型看空间占用 |
+| :---: | :---: |
+| [![垃圾清理列表，按应用和清理建议筛选](docs/v2.1/quick.webp)](docs/v2.1/quick.webp) | [![空间概览，选择文件类型或占用较大的目录](docs/v2.1/overview.webp)](docs/v2.1/overview.webp) |
 
-## 快速开始
+**清完缓存还是满？** 回首页点「找大文件」。默认查找至少 50 MB 的文件，按大小排列，初始不勾选任何文件。也可以在「大文件分析」里指定文件夹，筛出半年或一年没动过的文件。打开「空间概览」，点图表或文件夹就能回到对应列表。图表只统计本次扫描找到的文件。
 
-```bash
-# 安装依赖
-npm install
+[查看大文件列表](docs/v2.1/large.webp) · [查看扫描范围](electron/scan-targets.js)
 
-# 浏览器开发模式（仅前端）
-npm run dev
+## 哪些文件会被选中？
 
-# Electron 完整开发模式
+| 清理建议 | 常见例子 | 处理方式 |
+| --- | --- | --- |
+| **可清理** | 指定用户临时目录中超过 24 小时的旧日志，或已知应用缓存目录中超过 7 天的缓存 | 快速扫描可预选，回收前仍需确认 |
+| **需确认** | 个人视频、文档、安装包、模型、系统缓存和用途不明的文件 | 手动勾选后，还要确认已核对文件 |
+| **已保护** | 数据库、密钥、证书、虚拟磁盘及部分游戏和项目资源 | 无法勾选，AI 也不能解除保护 |
+
+只有指定位置中符合时间条件的 `.tmp`、`.log`、`.cache`、`.dmp` 文件才可能被预选。扫描会跳过受保护目录和链接。回收前，程序再次核对真实路径、文件类型、大小、修改时间和风险等级，发现变化就跳过该项。[查看本地规则](electron/rule-engine.js) · [查看回收前复核](electron/file-operator.js)
+
+> **移入回收站后，文件仍会占用空间。** 确认不再需要后，再自行清空回收站。还原受回收站状态和同名文件影响，无法保证成功。系统还原点也不能替代个人文件备份。
+
+## 可选的 AI 助手
+
+看不懂文件名时，可以先看本地判断，再选择是否请 AI 解释。支持 DeepSeek、MiniMax、硅基流动、Agnes AI 和自定义 OpenAI 兼容服务。[查看配置界面](docs/v2.1/assistant.webp) · [查看回复示例](docs/v2.1/markdown.webp)
+
+- **会发送什么？** 确认文件分析后，应用会向你配置的服务发送含文件名的路径、大小、修改时间和本地评级，不上传文件内容。标准用户目录名会被遮盖，其他路径仍可能包含个人信息。聊天会发送对话内容，服务商可能收费。
+- **AI 能做什么？** 解释文件用途、提示风险。AI 只能提高本地风险等级，不能执行清理。大文件列表每次可分析最多 20 个已选且未分析的文件，未勾选时取当前排序中前 10 个未分析项。
+- **哪些信息要保密？** API 密钥和分析记录保存在本机的 `config.json` 中。请勿把这个文件、完整路径或未打码的密钥贴到公开 Issue。
+
+## 给红红换个背景
+
+默认的冰蓝玻璃主题可跟随系统切换明暗。打开「偏好设置 → 外观主题」还能选下面三套。换肤会保留扫描结果、搜索和勾选。按住首页的小猫再松手，听听它会发出什么声音。
+
+| 草莓牛奶 | 薄荷水族馆 | 晚安月球 |
+| :---: | :---: | :---: |
+| [![草莓牛奶主题](docs/v2.1/strawberry.webp)](docs/v2.1/strawberry.webp) | [![薄荷水族馆主题](docs/v2.1/mint.webp)](docs/v2.1/mint.webp) | [![晚安月球主题](docs/v2.1/moon.webp)](docs/v2.1/moon.webp) |
+
+<details>
+<summary><strong>安装、校验和更新</strong></summary>
+
+在 [GitHub Releases](https://github.com/luminary7/disk-cleaner/releases) 下载 `NoRedDisk-Setup-2.1.1.exe` 即可。其余的 `.blockmap` 和 `latest.yml` 供应用更新使用，手动安装无需下载。
+
+在安装包所在目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/luminary7/disk-cleaner/releases/download/v2.1.1/SHA256SUMS.txt) 中同名文件的校验值比较。
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\NoRedDisk-Setup-2.1.1.exe
+```
+
+安装后可在「关于与更新」检查新版，下载和重启安装都由你确认。「偏好设置」可关闭启动检查。从 2.1.0 升级后，若想继续使用草莓牛奶，请在[主题选择器](docs/v2.1/themes.webp)重新选择一次。
+
+</details>
+
+<details>
+<summary><strong>扫描范围、刷新和快捷键</strong></summary>
+
+- 快速扫描只检查指定目录，最多向下 8 层。浏览器缓存只看指定目录的直接子文件。按磁盘找大文件时默认最多向下 7 层，可开启深度扫描或将门槛改为 100 MB、500 MB 或 1 GB。
+- 两分钟内点「刷新结果」可以复用未变化的目录信息。若刚移动过大量文件，可从「扫描范围」重新开始完整扫描。
+- `Ctrl + 1` 至 `Ctrl + 5` 切换主要页面，`Ctrl + F` 搜索结果，按住 `Shift` 点击复选框连续选择，`Esc` 关闭对话框。切换筛选条件时会清空勾选。
+
+</details>
+
+## 从源码运行
+
+Windows x64 环境，建议使用 Node.js 22.22 或同系列较新版本。编译原生目录枚举模块需要 Python、Visual Studio 2022 的 C++ 桌面开发工具和 Windows SDK。直接安装发行版无需这些工具。
+
+```powershell
+git clone https://github.com/luminary7/disk-cleaner.git
+cd disk-cleaner
+npm ci
+npm run build:native
 npm run electron:dev
+```
 
-# 生产构建
-npm run build
+`npm run dev` 可以单独预览界面。真实磁盘操作需要 Electron。开发时若未编译原生模块，应用可回退到 Node.js 扫描器。
 
-# Electron 打包
+```powershell
+npm test
 npm run electron:build
 ```
 
-## 项目结构
+打包命令会编译原生模块，执行类型检查、前端构建和隔离界面验证，最后生成并校验 `release/v2.1.1/` 下的 Windows x64 安装包。此命令只在本地构建。
 
-```
-├── electron/                # 主进程（Node.js）
-│   ├── main.js              #   窗口管理 + IPC 注册
-│   ├── preload.js           #   contextBridge 桥接
-│   ├── scanner.js           #   缓存目录/大文件扫描引擎
-│   ├── rule-engine.js       #   安全规则（排除列表 + 安全等级判断）
-│   ├── file-operator.js     #   文件移至回收站 + 系统还原点
-│   ├── file-detail.js       #   单文件元信息获取
-│   ├── ai-provider.js       #   OpenAI 兼容 API 客户端
-│   ├── store.js             #   JSON 持久化存储
-│   ├── logger.js            #   操作日志
-│   └── updater.js           #   自动更新模块
-├── src/                     # 渲染进程（React）
-│   ├── pages/
-│   │   ├── SimpleMode.tsx   #   极简模式
-│   │   ├── AdvancedMode.tsx #   高级模式（侧边导航 + 多标签）
-│   │   ├── SpaceOverview.tsx#   空间概览图表
-│   │   ├── CleanItems.tsx   #   逐项清理
-│   │   ├── LargeFiles.tsx   #   大文件分析
-│   │   ├── AIAssistant.tsx  #   AI 助手
-│   │   └── About.tsx        #   关于页
-│   ├── components/          #   通用组件
-│   ├── store/               #   Context + useReducer 全局状态
-│   └── vite-env.d.ts        #   全局类型定义
-├── public/
-│   └── icon.png             #   应用图标
-└── scripts/
-    └── publish-oss.mjs      #   阿里云 OSS 发布脚本
-```
+[开发与发布说明](DEVELOPMENT.md) · [回归测试](scripts/verify-v2.js) · [2.0 扫描实测与限制](docs/v2/review.md)
 
-## 发布
-
-```bash
-# 构建 + 发布到 GitHub Releases
-npm run publish:github
-
-# 构建 + 上传到阿里云 OSS（需配置 .env.oss）
-npm run publish:oss
-```
-
-## 协议
-
-MIT
+作者 [7号只会咕咕咕](https://github.com/luminary7) · [MIT](package.json)

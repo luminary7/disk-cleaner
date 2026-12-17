@@ -1,5 +1,7 @@
 const ruleEngine = require('../electron/rule-engine');
 
+const os = require('os');
+const path = require('path');
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const old = Date.now() - 10 * DAY;
@@ -16,7 +18,7 @@ const samples = [
   },
   {
     name: 'old temp file',
-    path: 'C:\\Users\\u\\AppData\\Local\\Temp\\old.tmp',
+    path: path.join(os.tmpdir(), 'old.tmp'),
     category: 'temp',
     size: 1024 * 1024,
     mtimeMs: old,
@@ -56,7 +58,7 @@ const samples = [
   },
   {
     name: 'known app cache',
-    path: 'C:\\Users\\u\\AppData\\Roaming\\Tencent\\WeChat\\Cache\\old.log',
+    path: path.join(os.homedir(), 'AppData/Roaming/Tencent/WeChat/Cache/old.log'),
     category: 'app',
     size: 1024 * 1024,
     mtimeMs: old,
@@ -144,6 +146,33 @@ const samples = [
   },
 ];
 
+for (const [file, expected] of [
+  ['a.key', 'keep'], ['a.pem', 'keep'], ['a.db', 'keep'], ['a.docx', 'caution'],
+  ['a.zip', 'caution'], ['a.gguf', 'caution'], ['a.jpg', 'caution'], ['a.bak', 'caution'],
+]) {
+  samples.push({ name: file, path: path.join(os.tmpdir(), file), category: 'temp', size: 4096, mtimeMs: old, expected });
+}
+for (const [file, category, mtimeMs, expected] of [
+  ['D:\\Temp\\old.tmp', 'temp', old, 'caution'],
+  ['D:\\Cache\\old.log', 'app', old, 'caution'],
+  ['D:\\Logs\\a.db', 'app', old, 'keep'],
+  ['C:\\Users\\u\\Documents\\Cache\\old.log', 'app', old, 'caution'],
+  [path.join(os.tmpdir(), 'missing.tmp'), 'temp', undefined, 'caution'],
+  [path.join(os.tmpdir(), 'invalid.tmp'), 'temp', -1, 'caution'],
+  [path.join(os.homedir(), 'AppData/Roaming/Tencent/QQ/Logs/a.log'), 'app', Date.now() - 4 * DAY, 'caution'],
+  [path.join(os.homedir(), 'AppData/Local/Microsoft/Windows/INetCache/a.cache'), 'browser', old, 'safe'],
+]) {
+  samples.push({ name: file, path: file, category, size: 4096, mtimeMs, expected });
+}
+
+for (const [name, expected] of [
+  ['games\\world.tmp', 'keep'],
+  ['node_modules\\core.log', 'keep'],
+  ['cache_data\\render.tmp', 'safe'],
+]) {
+  samples.push({ name, path: path.join(os.tmpdir(), name), category: 'temp', size: 70 * 1024 * 1024, mtimeMs: old, expected });
+}
+
 let failures = 0;
 
 for (const sample of samples) {
@@ -163,3 +192,45 @@ if (failures > 0) {
 }
 
 console.log(`Rule verification passed: ${samples.length} samples.`);
+
+// 独立验证进程中模拟文件状态、回收站和日志，不操作真实文件。
+async function verifyCleanup() {
+  const assert = require('node:assert/strict');
+  const trashed = [];
+  const logs = [];
+  require.cache[require.resolve('electron')] = {
+    loaded: true,
+    exports: { shell: { trashItem: async file => trashed.push(file) } },
+  };
+  const logger = require('../electron/logger');
+  logger.writeLog = (_, file) => logs.push(file);
+  const { moveToTrash, moveBatchToTrash } = require('../electron/file-operator');
+  const item = { path: path.join(os.tmpdir(), 'old.tmp'), category: 'temp', safety: 'safe', size: 4096, mtimeMs: old };
+  const stat = { size: item.size, mtimeMs: old, isFile: () => true };
+  require('fs').promises.realpath = async file => file;
+  require('fs').promises.lstat = async () => stat;
+
+  const overrides = { skipValidation: true, forceKeep: true, allowCaution: true };
+  const blocked = await moveBatchToTrash([
+    { ...item, size: 2048 }, { ...item, mtimeMs: old - DAY },
+    { ...item, safety: 'keep' }, { ...item, path: item.path + '.pem' },
+  ], overrides);
+  assert.ok(blocked.every(result => !result.success));
+  stat.mtimeMs = recent;
+  assert.equal((await moveToTrash({ ...item, mtimeMs: recent }, { skipValidation: true })).success, false);
+  stat.isFile = () => false;
+  assert.equal((await moveToTrash({ ...item, mtimeMs: recent }, overrides)).success, false);
+  assert.deepEqual(trashed, []);
+  stat.isFile = () => true;
+  assert.equal((await moveToTrash({ ...item, mtimeMs: recent, safety: 'caution' }, { allowCaution: true })).success, true);
+  stat.mtimeMs = old;
+  assert.equal((await moveBatchToTrash([item]))[0].success, true);
+  assert.deepEqual(trashed, [item.path, item.path]);
+  assert.deepEqual(logs, trashed);
+  console.log('Cleanup verification passed.');
+}
+
+verifyCleanup().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -34,7 +34,7 @@ class Store {
       }
       fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf-8');
     } catch (err) {
-      console.error('[Store] 写入配置文件失败:', err.message);
+      throw new Error('保存本地设置失败：' + err.message);
     }
   }
 
@@ -43,12 +43,13 @@ class Store {
   }
 
   set(key, value) {
-    this.data[key] = value;
-    this._save();
+    this.update({ [key]: value });
   }
 
-  getAll() {
-    return { ...this.data };
+  update(patch) {
+    const previous = this.data;
+    this.data = { ...previous, ...patch };
+    try { this._save(); } catch (err) { this.data = previous; throw err; }
   }
 }
 

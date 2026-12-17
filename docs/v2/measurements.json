@@ -1,0 +1,452 @@
+{
+  "date": "2026-12-15",
+  "platform": "win32-x64",
+  "baseline": "1.2.2-working-tree",
+  "current": "2.0.0",
+  "unit": "ms",
+  "summary": {
+    "quick": {
+      "v1": 2376.91,
+      "v2": 67.76,
+      "refresh": 17.04,
+      "fullRatio": 35.08,
+      "refreshRatio": 139.49
+    },
+    "large": {
+      "v1": 64918.3,
+      "v2": 2843.68,
+      "refresh": 115.43,
+      "fullRatio": 22.83,
+      "refreshRatio": 562.4
+    },
+    "dependencies": {
+      "v1": 2277.13,
+      "v2": 33.99,
+      "refresh": 1.86,
+      "fullRatio": 66.99,
+      "refreshRatio": 1224.26
+    },
+    "quickUi": {
+      "v1": 3606,
+      "v2": 120
+    }
+  },
+  "paired": [
+    {
+      "name": "dependencies",
+      "round": 1,
+      "version": "v1",
+      "ms": 2446.44,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 1,
+      "version": "v2",
+      "ms": 35.06,
+      "engine": "native",
+      "visited": 20207,
+      "reused": 0,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 1,
+      "version": "refresh",
+      "ms": 1.96,
+      "engine": "native",
+      "visited": 20207,
+      "reused": 1332,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 1,
+      "matchesWithOld": 1,
+      "matchesWithRefresh": 1,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 2,
+      "version": "v2",
+      "ms": 32.78,
+      "engine": "native",
+      "visited": 20207,
+      "reused": 0,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 2,
+      "version": "refresh",
+      "ms": 1.64,
+      "engine": "native",
+      "visited": 20207,
+      "reused": 1332,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 2,
+      "version": "v1",
+      "ms": 2277.13,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 2,
+      "matchesWithOld": 1,
+      "matchesWithRefresh": 1,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 3,
+      "version": "v1",
+      "ms": 1963.03,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 3,
+      "version": "v2",
+      "ms": 33.99,
+      "engine": "native",
+      "visited": 20207,
+      "reused": 0,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 3,
+      "version": "refresh",
+      "ms": 1.86,
+      "engine": "native",
+      "visited": 20207,
+      "reused": 1332,
+      "hits": 1,
+      "bytes": 232360960,
+      "safe": 0
+    },
+    {
+      "name": "dependencies",
+      "round": 3,
+      "matchesWithOld": 1,
+      "matchesWithRefresh": 1,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    },
+    {
+      "name": "quick",
+      "round": 1,
+      "version": "v1",
+      "ms": 2595.3,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 1,
+      "version": "v2",
+      "ms": 67.76,
+      "engine": "native",
+      "visited": 18046,
+      "reused": 0,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 1,
+      "version": "refresh",
+      "ms": 21.01,
+      "engine": "native",
+      "visited": 18046,
+      "reused": 1767,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 1,
+      "matchesWithOld": 12373,
+      "matchesWithRefresh": 12373,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    },
+    {
+      "name": "quick",
+      "round": 2,
+      "version": "v2",
+      "ms": 61.01,
+      "engine": "native",
+      "visited": 18046,
+      "reused": 0,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 2,
+      "version": "refresh",
+      "ms": 14.6,
+      "engine": "native",
+      "visited": 18046,
+      "reused": 1767,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 2,
+      "version": "v1",
+      "ms": 1980.08,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 2,
+      "matchesWithOld": 12373,
+      "matchesWithRefresh": 12373,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    },
+    {
+      "name": "quick",
+      "round": 3,
+      "version": "v1",
+      "ms": 2376.91,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 3,
+      "version": "v2",
+      "ms": 77.78,
+      "engine": "native",
+      "visited": 18048,
+      "reused": 0,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 3,
+      "version": "refresh",
+      "ms": 17.04,
+      "engine": "native",
+      "visited": 18048,
+      "reused": 1771,
+      "hits": 12373,
+      "bytes": 3124760024,
+      "safe": 25
+    },
+    {
+      "name": "quick",
+      "round": 3,
+      "matchesWithOld": 12373,
+      "matchesWithRefresh": 12373,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    },
+    {
+      "name": "large",
+      "round": 1,
+      "version": "v1",
+      "ms": 64918.3,
+      "hits": 788,
+      "bytes": 262778335874,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 1,
+      "version": "v2",
+      "ms": 2600.21,
+      "engine": "native",
+      "visited": 653870,
+      "reused": 0,
+      "hits": 788,
+      "bytes": 262778335874,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 1,
+      "version": "refresh",
+      "ms": 93.36,
+      "engine": "native",
+      "visited": 653870,
+      "reused": 92388,
+      "hits": 788,
+      "bytes": 262778335874,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 1,
+      "matchesWithOld": 788,
+      "matchesWithRefresh": 788,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    },
+    {
+      "name": "large",
+      "round": 2,
+      "version": "v2",
+      "ms": 2874.32,
+      "engine": "native",
+      "visited": 653870,
+      "reused": 0,
+      "hits": 788,
+      "bytes": 262778335874,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 2,
+      "version": "refresh",
+      "ms": 115.43,
+      "engine": "native",
+      "visited": 653870,
+      "reused": 92386,
+      "hits": 788,
+      "bytes": 262778335874,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 2,
+      "version": "v1",
+      "ms": 62600.9,
+      "hits": 788,
+      "bytes": 262778745474,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 2,
+      "matchesWithOld": 788,
+      "matchesWithRefresh": 788,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 1
+    },
+    {
+      "name": "large",
+      "round": 3,
+      "version": "v1",
+      "ms": 70775.96,
+      "hits": 788,
+      "bytes": 262778745474,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 3,
+      "version": "v2",
+      "ms": 2843.68,
+      "engine": "native",
+      "visited": 653905,
+      "reused": 0,
+      "hits": 788,
+      "bytes": 262778745474,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 3,
+      "version": "refresh",
+      "ms": 119.94,
+      "engine": "native",
+      "visited": 653905,
+      "reused": 92391,
+      "hits": 788,
+      "bytes": 262778745474,
+      "safe": 0
+    },
+    {
+      "name": "large",
+      "round": 3,
+      "matchesWithOld": 788,
+      "matchesWithRefresh": 788,
+      "oldOnly": 0,
+      "oldOnlyNowGoneOrChanged": 0,
+      "differentSizes": 0
+    }
+  ],
+  "quickUi": [
+    {
+      "legacy": true,
+      "ms": 4347,
+      "delay": 583,
+      "scanToDOM": 3764
+    },
+    {
+      "legacy": false,
+      "ms": 143,
+      "delay": 0,
+      "scanToDOM": 143
+    },
+    {
+      "legacy": false,
+      "ms": 110,
+      "delay": 0,
+      "scanToDOM": 110
+    },
+    {
+      "legacy": true,
+      "ms": 3537,
+      "delay": 438,
+      "scanToDOM": 3098
+    },
+    {
+      "legacy": true,
+      "ms": 3606,
+      "delay": 523,
+      "scanToDOM": 3083
+    },
+    {
+      "legacy": false,
+      "ms": 120,
+      "delay": 0,
+      "scanToDOM": 120
+    }
+  ]
+}

@@ -1,25 +1,30 @@
 {
 	"name": "no-red-disk",
-	"version": "1.2.2",
+	"version": "2.1.1",
 	"description": "我的磁盘怎么红红的，是要谈恋爱了吗",
 	"main": "electron/main.js",
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
 		"electron:dev": "concurrently \"cross-env BROWSER=none vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
-		"electron:build": "npm run build && electron-builder",
+		"electron:build": "npm run build:native && npm run typecheck && npm run build && npm run verify:ui && electron-builder --win --x64 --publish never && npm run verify:release",
 		"preview": "vite preview",
+		"verify:release": "node scripts/verify-release.js",
+		"verify:ui": "electron scripts/verify-ui.js",
 		"verify:rules": "node scripts/verify-rules.js",
-		"publish:github": "npm run build && electron-builder --publish always",
-		"publish:github:dry": "npm run build && electron-builder --publish onTag",
-		"publish:oss": "node scripts/publish-oss.mjs"
+		"publish:github": "npm run build:native && npm run typecheck && npm run build && npm run verify:ui && electron-builder --win --x64 --publish always",
+		"publish:github:dry": "npm run electron:build",
+		"publish:oss": "node scripts/publish-oss.mjs",
+		"typecheck": "tsc --noEmit",
+		"test": "npm run verify:rules && node --test scripts/verify-v2.js",
+		"build:native": "node-gyp rebuild --directory native --arch=x64"
 	},
 	"build": {
 		"appId": "com.cdrive.cleaner",
 		"productName": "我的磁盘怎么红红的，是要谈恋爱了吗",
 		"electronDist": "node_modules/electron/dist",
 		"directories": {
-			"output": "release"
+			"output": "release/v2.1.1"
 		},
 		"files": [
 			"dist/**/*",
@@ -41,9 +46,23 @@
 			"oneClick": false,
 			"allowToChangeInstallationDirectory": true,
 			"createDesktopShortcut": "always",
-			"shortcutName": "我的磁盘怎么红红的，是要谈恋爱了吗"
+			"shortcutName": "我的磁盘怎么红红的，是要谈恋爱了吗",
+			"artifactName": "NoRedDisk-Setup-${version}.${ext}"
 		},
-		"publish": ["github"]
+		"publish": [
+			{
+				"provider": "github",
+				"owner": "luminary7",
+				"repo": "disk-cleaner",
+				"releaseType": "draft"
+			}
+		],
+		"extraResources": [
+			{
+				"from": "native/build/Release/directory.node",
+				"to": "directory.node"
+			}
+		]
 	},
 	"keywords": [
 		"cleaner",
@@ -51,31 +70,32 @@
 		"c-drive",
 		"windows"
 	],
-	"author": "",
+	"author": "7号只会咕咕咕",
 	"license": "MIT",
 	"dependencies": {
-		"@ant-design/icons": "^6.3.2",
-		"antd": "^6.5.0",
-		"echarts": "^6.1.0",
-		"echarts-for-react": "^3.0.6",
-		"electron-updater": "^6.8.9",
-		"gsap": "^3.15.0",
-		"react": "^19.2.7",
-		"react-dom": "^19.2.7",
-		"react-markdown": "^10.1.0",
-		"three": "^0.185.0"
+		"electron-updater": "^6.8.9"
 	},
 	"devDependencies": {
+		"@phosphor-icons/react": "^2.1.10",
 		"@types/react": "^19.2.17",
 		"@types/react-dom": "^19.2.3",
-		"@types/three": "^0.185.0",
 		"@vitejs/plugin-react": "^6.0.3",
 		"concurrently": "^10.0.3",
 		"cross-env": "^10.1.0",
 		"electron": "^42.5.1",
 		"electron-builder": "^26.15.3",
+		"node-addon-api": "^8.5.0",
+		"node-gyp": "^12.4.0",
+		"react": "^19.2.7",
+		"react-dom": "^19.2.7",
+		"react-markdown": "^10.1.0",
+		"remark-gfm": "^4.0.1",
 		"typescript": "^6.0.3",
 		"vite": "^8.1.0",
 		"wait-on": "^9.0.10"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/luminary7/disk-cleaner.git"
 	}
 }
