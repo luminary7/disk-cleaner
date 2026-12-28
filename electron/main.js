@@ -55,7 +55,7 @@ function registerIPC(store) {
     return available;
   });
   handle('scan:choose-folder', async () => {
-    const result = await dialog.showOpenDialog(win, { title: '选择大文件扫描范围', properties: ['openDirectory'] });
+    const result = await dialog.showOpenDialog(win, { title: '选择扫描范围', properties: ['openDirectory'] });
     if (result.canceled) return null;
     const dir = result.filePaths[0];
     if (!/^[a-z]:\\/i.test(dir)) throw new Error('请选择本机文件夹');
@@ -63,9 +63,9 @@ function registerIPC(store) {
     return dir;
   });
   handle('scan:start', ({ mode, drives, folder, minMB, deep, refresh }) => {
-    if (!['quick', 'large'].includes(mode)) throw new Error('扫描类型无效');
+    if (!['quick', 'large', 'space'].includes(mode)) throw new Error('扫描类型无效');
     if (folder) {
-      if (mode !== 'large' || !chosenFolders.has(folder)) throw new Error('请重新选择文件夹');
+      if (mode === 'quick' || !chosenFolders.has(folder)) throw new Error('请重新选择文件夹');
     } else if (!Array.isArray(drives) || !drives.length || drives.some(root => !available.some(d => d.path === root))) {
       throw new Error('磁盘列表已变化，请刷新后重新选择');
     }
@@ -73,6 +73,11 @@ function registerIPC(store) {
     // 一次传送 JSON 字符串，避免跨隔离桥逐字段代理数万条对象。
     return operations.scan({ mode, drives, folder, minMB, deep: deep === true, refresh: refresh === true }).then(JSON.stringify);
   });
+  handle('space:level', id => JSON.stringify(operations.spaceLevel(id)));
+  handle('space:prepare-ai', (id, ownOnly) => operations.prepareSpaceAI(id, ownOnly === true));
+  handle('space:analyze', ids => operations.analyzeSpace(ids).then(JSON.stringify));
+  handle('space:open', operations.openSpaceFolder);
+  handle('space:inspect', (id, deep, offset) => operations.inspect(id, deep === true, offset).then(JSON.stringify));
   handle('scan:cancel', () => operations.cancel('scan'));
   handle('clean:execute', operations.clean);
   handle('clean:cancel', () => operations.cancel('clean'));

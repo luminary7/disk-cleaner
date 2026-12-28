@@ -2,6 +2,7 @@
 #include <napi.h>
 #include <windows.h>
 #include <algorithm>
+#include <atomic>
 #include <execution>
 #include <string>
 #include <vector>
@@ -24,9 +25,10 @@ struct Folder {
   std::vector<wstring> directories;
   std::vector<File> files;
   unsigned count = 0;
+  double size = 0, largeSize = 0;
   DWORD error = 0;
 
-  void read(double minSize) {
+  void read(double minSize, bool summarize, std::atomic<int>* remaining, int64_t offset) {
     WIN32_FIND_DATAW data;
     const auto pattern = L"\\\\?\\" + path + L"*";
     HANDLE handle = FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &data,
@@ -40,12 +42,23 @@ struct Folder {
       if (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
       const auto name = data.cFileName;
       if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-        if (wcscmp(name, L".") && wcscmp(name, L"..")) directories.emplace_back(name);
+        if (offset < 0 && wcscmp(name, L".") && wcscmp(name, L"..")) directories.emplace_back(name);
         continue;
+      }
+      // 仅本层分页时，跳过前几批并多探测一个文件，避免保留整页之外的记录。
+      if (remaining) {
+        if (offset > 0) { --offset; continue; }
+        if (remaining->fetch_sub(1) <= 0) { FindClose(handle); return; }
       }
       ++count;
       const double bytes = data.nFileSizeHigh * 4294967296.0 + data.nFileSizeLow;
-      if (bytes < minSize) continue;
+      // 盘根的文件名交回 JS 统一过滤系统文件，其余目录只保留汇总值。
+      if (summarize && path.size() != 3) {
+        size += bytes;
+        if (bytes >= minSize) largeSize += bytes;
+        continue;
+      }
+      if (!summarize && bytes < minSize) continue;
       const auto& time = data.ftLastWriteTime;
       const auto ticks = (static_cast<int64_t>(time.dwHighDateTime) << 32 | time.dwLowDateTime)
                          - 116444736000000000LL;
@@ -58,13 +71,23 @@ struct Folder {
   }
 };
 
+enum class ReadMode { Files, Summary, Page };
+
 class ReadBatch : public AsyncWorker {
   std::vector<Folder> folders;
   double minSize;
+  bool summarize, limited;
+  int64_t offset = -1;
+  std::atomic<int> remaining{0};
  public:
-  explicit ReadBatch(const CallbackInfo& info) : AsyncWorker(info[2].As<Function>()) {
+  explicit ReadBatch(const CallbackInfo& info, ReadMode mode = ReadMode::Files)
+      : AsyncWorker(info[info.Length() - 1].As<Function>()), summarize(mode == ReadMode::Summary), limited(info.Length() == 4) {
     auto paths = info[0].As<Array>();
-    minSize = info[1].As<Number>().DoubleValue();
+    if (mode == ReadMode::Page) {
+      offset = info[1].As<Number>().Int64Value();
+      minSize = 0;
+    } else minSize = info[1].As<Number>().DoubleValue();
+    if (limited) remaining = info[2].As<Number>().Int32Value();
     folders.resize(paths.Length());
     for (uint32_t i = 0; i < folders.size(); ++i) {
       auto path = paths.Get(i).As<String>().Utf16Value();
@@ -74,11 +97,16 @@ class ReadBatch : public AsyncWorker {
 
   void Execute() override {
     std::for_each(std::execution::par, folders.begin(), folders.end(),
-                  [this](Folder& folder) { folder.read(minSize); });
+                  [this](Folder& folder) { folder.read(minSize, summarize, limited ? &remaining : nullptr, offset); });
   }
 
   void OnOK() override {
     auto env = Env();
+    // 并行目录共享本批剩余额度，超限不返回截断的文件清单。
+    if (limited && offset < 0 && remaining < 0) {
+      Callback().Call({env.Null(), env.Null()});
+      return;
+    }
     auto results = Array::New(env, folders.size());
     for (uint32_t i = 0; i < folders.size(); ++i) {
       HandleScope scope(env);
@@ -87,6 +115,11 @@ class ReadBatch : public AsyncWorker {
       auto dirs = Array::New(env, folder.directories.size());
       uint32_t n = 0;
       for (const auto& name : folder.directories) dirs.Set(n++, text(env, name));
+      if (summarize) {
+        row.Set("size", folder.size);
+        row.Set("largeSize", folder.largeSize);
+      }
+      if (offset >= 0) row.Set("hasMore", remaining < 0);
       // 每三个元素表示一条文件记录，避免为被过滤的小文件分配 JS 对象。
       auto files = Array::New(env, folder.files.size() * 3);
       n = 0;
@@ -149,6 +182,8 @@ class Drives : public AsyncWorker {
 
 static Object init(Env env, Object exports) {
   exports.Set("read", Function::New(env, [](const CallbackInfo& args) { (new ReadBatch(args))->Queue(); }));
+  exports.Set("summarize", Function::New(env, [](const CallbackInfo& args) { (new ReadBatch(args, ReadMode::Summary))->Queue(); }));
+  exports.Set("readPage", Function::New(env, [](const CallbackInfo& args) { (new ReadBatch(args, ReadMode::Page))->Queue(); }));
   exports.Set("drives", Function::New(env, [](const CallbackInfo& args) { (new Drives(args))->Queue(); }));
   return exports;
 }

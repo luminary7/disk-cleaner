@@ -1,4 +1,4 @@
-# 磁盘红红 2.1.1 开发与发布
+# 磁盘红红 2.2.0 开发与发布
 
 ## 1. 启动与构建
 
@@ -18,17 +18,27 @@ Windows x64 上使用 Node.js 22、npm 和 Visual Studio 2022 的 C++ 桌面开�
 | `npm run verify:release` | 复核已有安装包与更新清单 |
 | `npm run publish:github:dry` | 本地打包校验，不连接发布接口 |
 
-应用 ID 保持 `com.cdrive.cleaner`，沿用原产品名称，支持从旧版沿用本地预设。桌面安装包和免安装调试目录都位于 `release/v2.1.1/`。
+应用 ID 保持 `com.cdrive.cleaner`，沿用原产品名称，支持从旧版沿用本地预设。桌面安装包和免安装调试目录都位于 `release/v2.2.0/`。
 
 ## 2. 扫描链路
 
-1. `src/pages/Home.tsx` 提供磁盘、目录和大小范围选择。`src/App.tsx` 管理两种扫描的最近结果，页面切换不必重新扫描。
+1. `src/pages/Home.tsx` 提供磁盘、目录和大小范围选择。`src/App.tsx` 保留快速扫描、大文件分析、空间地图及当前文件夹清单，页面切换不必重新扫描。
 2. `electron/preload.js` 暴露限定接口。`electron/main.js` 校验主窗口、可用盘符、文件夹选择记录及扫描参数。进度通过 `scan:progress` 发送小范围预览，最终结果经 `scan:start` 一次返回 JSON 字符串。
 3. `electron/scanner.js` 按批次遍历。`native/directory.cpp` 在后台使用 Windows 目录枚举读取大小和修改时间，过滤重解析点及低于阈值的文件。没有原生模块时使用有并发上限的 Node 路径。无需申请管理员权限或直接读取磁盘扇区。
 4. `electron/scan-targets.js` 为快速扫描和清理复核提供相同的目录。用户临时目录及应用目录按实际所在盘符筛选，避免选 C 盘却检查迁移到其他盘的目录。`electron/rule-engine.js` 同时提供安全等级和详情说明。
 5. `electron/scan-index.js` 维护两分钟内存索引。按一级目录区分整盘变动，目录更名时丢弃旧子树。扫描入口再按卷、目录编号和创建时间核对，防止同一路径换成另一目录后沿用旧记录。刷新时重新计算分级，未监听的分区重新读取。范围、深度、阈值变化或主动完整重扫会重建索引。取消、回收和还原后清理相关索引。目录通知可能受系统限制，完整扫描入口始终可用。
 
 原生模块通过 Node-API 编译。开发期从 `native/build/Release/directory.node` 加载，打包后从 `resources/directory.node` 加载。安装包中不包含构建工具。可在文件列表点扫描统计后的信息按钮确认使用的引擎。
+
+### 空间地图
+
+- 从首页「扫描文件夹占用」或侧栏「空间地图」启动。大文件结果页也可按相同范围重新统计。模式 `space` 不限深度和文件大小，沿用受保护路径、盘根系统文件和链接排除规则。原生模块在各目录内累计直属文件数、逻辑大小和至少 50 MiB 的大小。盘根额外交给 JS 过滤，扫描器每读完一个目录就把直属统计累加到祖先。刷新缓存只保存直属统计。
+- `electron/operations.js` 保留当前目录树。扫描中通过 `scan:progress` 的 `levelJSON` 更新正在浏览的层级，点击目录后 `space:level` 立即切换视图。扫描过程中可以浏览和搜索，完成或停止后才能打开文件清单。中途停止只保留已读部分。
+- `src/pages/SpaceMap.tsx` 按当前已统计的文件夹大小分配色块面积。「本层文件」单独计入，右侧小文件量只包含小于 50 MiB 的文件。整盘时另列系统已用与文件总大小的差额。扫描中差额包含尚未读取的目录。跳过的区域、硬链接、压缩及稀疏文件等也会影响差额，不能据此推断可回收量。
+- `space:inspect` 只接受当前目录编号，在主进程重建并复核路径。复查本层或子树时使用 `large-file` 分级，不自动勾选。盘根仅查看本层。子树超过 5 万个文件时继续进入子目录，单层超过 5 万项时按目录枚举顺序分批读取，每次切换会清空勾选。外部增删可能改变顺序，请刷新地图。回收、回滚或还原后旧树失效。
+- 右键色块、目录排行或路径栏可在文件资源管理器中打开对应目录。`space:open` 用当前目录编号还原路径并检查类型、真实路径及保护规则。扫描中也能打开。「本层文件」对应当前目录，合并色块只能打开父目录或显示具体列表。
+- 「AI 清理建议」分析当前真实目录，右键可指定子目录或只看本层。`space:prepare-ai` 调用 `electron/space-candidates.js` 在本地重新读取，按目录、类型和最近 7 天是否修改分组。排除保护项和仍有效的 AI 谨慎、保留意见。整盘或超大范围优先复查缓存、临时文件、日志及直属文件占用较大的最多 20 个位置，最多选取 5 万个文件、20 组摘要。部分地图、未读完或超量时注明部分范围。
+- `src/pages/SpaceAdvice.tsx` 先展示本地预览，允许排除分组。确认后 `space:analyze` 只发送所选目录路径（遮盖标准用户目录名）、类别、数量、大小和最近修改时间。服务只能按批内编号给出是否建议核对及原因。建议保留的组不可选，建议核对的组可展开逐个选择或整组勾选。沿用现有文件级复核、确认、回收与撤销流程，成功项从清单移除。
 
 ## 3. 界面和交互
 
@@ -47,7 +57,7 @@ Windows x64 上使用 Node.js 22、npm 和 Visual Studio 2022 的 C++ 桌面开�
 
 ## 4. 清理和恢复
 
-`electron/operations.js` 保管主进程的两份扫描记录。`clean:execute` 只接收编号和确认标记，已过期的编号无法再次执行。单文件与批量共用同一路径。清理完成后从两份记录同步移除成功项，失败项保留。
+`electron/operations.js` 保管主进程的文件扫描记录。`clean:execute` 只接收文件编号和确认标记，目录编号和已过期的编号无法执行。单文件与批量共用同一路径。清理完成后从各份记录同步移除成功项，失败项保留。
 
 `electron/file-operator.js` 在操作前再次检查路径、普通文件类型、大小、修改时间和风险。禁止清理磁盘根目录、受保护区域、重定向路径或 `keep` 项。用户确认的 `caution` 项可按偏好先尝试创建还原点，创建失败会在结果提示。最多 12 个并行回收任务。`clean:cancel` 停止分派，等待在途项并尝试还原。日志位于 `userData/logs/`。
 
@@ -78,8 +88,8 @@ node scripts/benchmark.js .cache/v1-20261214/electron large
 `electron/updater.js` 使用 `electron-updater`，目标仓库为 [luminary7/disk-cleaner](https://github.com/luminary7/disk-cleaner/releases)。应用只在安装版或打包版启用更新检测，下载及重启安装必须由用户触发。开发模式、离线、更新清单缺失和下载失败有相应状态。更新就绪时，进行中的文件操作会阻止重启。
 
 1. 确认版本号与 `src/shared/releases.ts` 一致，执行 `npm test` 和 `npm run electron:build`。
-2. 核对 `release/v2.1.1/` 中同次生成的 `NoRedDisk-Setup-2.1.1.exe`、`.exe.blockmap` 和 `latest.yml`。`verify:release` 校验 SHA-512、包大小、版本、GitHub 更新源和原生模块。
-3. 获得明确发布授权后，使用 `v2.1.1` 标签创建 GitHub Release 草稿并上传这三个文件。也可使用 `npm run publish:github` 在已配置发布凭据的环境重新构建并上传草稿。不要把两次构建的安装包和清单混用。
+2. 核对 `release/v2.2.0/` 中同次生成的 `NoRedDisk-Setup-2.2.0.exe`、`.exe.blockmap` 和 `latest.yml`。`verify:release` 校验 SHA-512、包大小、版本、GitHub 更新源和原生模块。
+3. 获得明确发布授权后，使用 `v2.2.0` 标签创建 GitHub Release 草稿。将上述三个文件和它们的 SHA-256 校验清单 `SHA256SUMS.txt` 一起上传。也可使用 `npm run publish:github` 在已配置发布凭据的环境重新构建并上传草稿，再补充该次构建的校验清单。不要把两次构建的安装包和清单混用。
 4. 确认代码签名策略与安装包后再公开草稿。只有正式发布并附带匹配的更新清单后，才能验证真实 GitHub 升级。参考 [electron-builder 更新文档](https://www.electron.build/docs/features/auto-update/)。
 
 历史 OSS 上传脚本 `scripts/publish-oss.mjs` 仍保留，不参与默认构建或 GitHub 更新。它需要额外的上传依赖与授权。

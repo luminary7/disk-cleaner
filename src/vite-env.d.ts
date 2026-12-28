@@ -2,7 +2,8 @@
 
 declare global {
   type Mode = 'quick' | 'large';
-  type Page = 'home' | Mode | 'overview' | 'ai' | 'history' | 'rules' | 'settings' | 'about' | 'changes';
+  type ScanMode = Mode | 'space';
+  type Page = 'home' | ScanMode | 'overview' | 'ai' | 'history' | 'rules' | 'settings' | 'about' | 'changes';
   type Safety = 'safe' | 'caution' | 'keep';
   type Category = 'temp' | 'browser' | 'app' | 'system' | 'large-file';
 
@@ -27,7 +28,7 @@ declare global {
 
   interface FileDetails { reason: string; changed: boolean; created?: number; accessed?: number }
   interface ScanOptions {
-    mode: Mode;
+    mode: ScanMode;
     drives: string[];
     folder?: string;
     minMB: number;
@@ -36,7 +37,7 @@ declare global {
   }
 
   interface ScanStats {
-    mode: Mode;
+    mode: ScanMode | 'inspect';
     visited: number;
     reused: number;
     directories: number;
@@ -46,9 +47,51 @@ declare global {
     engine: 'native' | 'node';
     elapsedMs: number;
   }
-  interface ScanProgress extends ScanStats { currentItem: string; recent: ScanItem[] }
-  interface ScanResult extends ScanStats { items: ScanItem[]; cancelled: boolean }
-  interface Session extends ScanResult { options: ScanOptions; time: number }
+  interface ScanProgress extends ScanStats { currentItem: string; recent: ScanItem[]; levelJSON?: string }
+  interface ScanResult extends ScanStats { mode: Mode | 'inspect'; items: ScanItem[]; cancelled: boolean }
+  interface Session extends ScanResult { options: ScanOptions; time: number; offset?: number; hasMore?: boolean }
+  interface SpaceNode {
+    id: string;
+    name: string;
+    size: number;
+    count: number;
+    ownSize: number;
+    ownCount: number;
+    largeSize: number;
+    virtual?: boolean;
+    omitted?: number;
+  }
+  interface SpaceLevel { current: SpaceNode; ancestors: SpaceNode[]; children: SpaceNode[] }
+  interface CleanupGroup {
+    id: string;
+    path: string;
+    kind: string;
+    count: number;
+    size: number;
+    newest: number;
+    recommend?: boolean;
+    reason?: string;
+    items?: ScanItem[];
+  }
+  interface CleanupReview {
+    folder: string;
+    ownOnly: boolean;
+    visited: number;
+    skipped: number;
+    partial: boolean;
+    cancelled: boolean;
+    groups: CleanupGroup[];
+  }
+  interface SpaceSession extends ScanStats {
+    mode: 'space';
+    level: SpaceLevel;
+    options: ScanOptions;
+    time: number;
+    cancelled: boolean;
+    stale?: boolean;
+    currentItem?: string;
+    stopping?: boolean;
+  }
   interface DriveInfo { letter: string; path: string; label: string; system: boolean; free: number; total: number }
 
   interface CleanProgress { current: number; total: number; currentItem: string }
@@ -86,6 +129,11 @@ declare global {
     detectDrives(): Promise<DriveInfo[]>;
     chooseFolder(): Promise<string | null>;
     startScan(options: ScanOptions): Promise<string>;
+    spaceLevel(id: string): Promise<string>;
+    openSpaceFolder(id: string): Promise<void>;
+    prepareSpaceAI(id: string, ownOnly: boolean): Promise<CleanupReview>;
+    analyzeSpace(ids: string[]): Promise<string>;
+    inspectFolder(id: string, deep: boolean, offset: number): Promise<string>;
     cancelScan(): Promise<void>;
     onScanProgress: Listener<ScanProgress>;
     executeClean(ids: string[], confirmCaution: boolean): Promise<CleanResult>;

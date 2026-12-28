@@ -127,7 +127,7 @@ export default function AIAssistant({ value, update, clear, go }: {
     <header className="page-header row between">
       <div className="row">
         {enabled && <Helper job="ai" />}
-        <div><h1>AI 助手</h1><p>给大文件请个外援。AI 可以建议保留，不能解除本地保护。</p></div>
+        <div><h1>AI 助手</h1><p>可在空间地图中分析清理候选，也可逐个分析文件。AI 不能解除本地保护。</p></div>
       </div>
       <button className="primary" disabled={!api || sending} onClick={() => setEditing(presets.length)}><PlusIcon />添加配置</button>
     </header>
@@ -152,6 +152,7 @@ export default function AIAssistant({ value, update, clear, go }: {
           <button className="primary" disabled={!draft.trim() || sending} onClick={send}><PaperPlaneTiltIcon />{sending ? '思考中…' : '发送'}</button>
         </div>
         <div className="row between"><button className="link" onClick={() => go('large')}>去分析大文件</button>
+          <button className="link" onClick={() => go('space')}>去空间地图</button>
           {!!messages.length && <button className="link muted" disabled={sending} onClick={() => setMessages([])}>清空对话</button>}</div>
       </>}
       {error && <p role="alert">{error}</p>}

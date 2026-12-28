@@ -25,6 +25,7 @@ const cleanupRoots = targets
 
 // 大文件高风险目录 — keep
 const HIGH_RISK_DIR_MARKS = [
+  '\\.git\\',
   '\\game\\',
   '\\games\\',
   '\\steam\\',
@@ -82,11 +83,14 @@ function isHighRiskPath(filePath) {
 }
 
 const KEEP_EXTS = new Set([...SYSTEM_FILE_EXTS, ...HIGH_RISK_FILE_EXTS, ...STRUCTURAL_FILE_EXTS]);
+// 全尺寸清单会列出没有常规扩展名的密钥、用户注册表和浏览器登录数据。
+const PRIVATE_DATA = /\\(?:\.ssh|\.gnupg)\\|\\(?:ntuser|usrclass)\.dat(?:\.|$)|\\User Data\\.*\\(?:Login Data(?: For Account)?|Web Data|Cookies)(?:-.*)?$/i;
+const systemCaches = targets.filter(t => t.category === 'system').map(t => path.join(t.dir, '\\').toLowerCase());
 
 // 评级和详情页说明共用决策分支，批量扫描不重复构造说明文字。
 const policies = {
   system: ['keep', '属于系统核心路径或受保护的文件类型。'],
-  project: ['keep', '这个大文件位于游戏、项目依赖或虚拟机等高风险位置。'],
+  project: ['keep', '这个文件位于游戏、项目依赖或虚拟机等高风险位置。'],
   large: ['caution', '体积只能说明占用空间。请先核对文件用途和备份。'],
   review: ['caution', '该类型或位置不在默认清理范围内。'],
   recent: ['caution', '修改时间未知、文件较新或仍可能被使用。'],
@@ -97,7 +101,9 @@ const policies = {
 function policy(filePath, size, category, extra = {}) {
   const dot = filePath.lastIndexOf('.');
   const dotExt = dot < 0 ? '' : filePath.slice(dot).toLowerCase();
-  if (KEEP_EXTS.has(dotExt) || isExcludedPath(filePath)) return policies.system;
+  if (KEEP_EXTS.has(dotExt) || isExcludedPath(filePath) || PRIVATE_DATA.test(filePath)) return policies.system;
+  if (category === 'large-file' && /^[A-Z]:\\Windows\\/i.test(filePath) &&
+      !systemCaches.some(prefix => filePath.toLowerCase().startsWith(prefix))) return policies.system;
   if ((category === 'large-file' || size >= 50 * 1048576) && isHighRiskPath(filePath)) return policies.project;
   if (category === 'large-file') return policies.large;
   if (!CACHE_SAFE_EXTS.includes(dotExt) || !isCleanupPath(filePath, category)) return policies.review;

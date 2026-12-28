@@ -1,4 +1,5 @@
 export const api = window.electronAPI;
+export const inspectLimit = 50000;
 export const levels = { safe: '可清理', caution: '需确认', keep: '已保护' };
 export const categories = { temp: '临时文件', browser: '浏览器缓存', app: '应用缓存', system: '系统缓存', 'large-file': '大文件' };
 

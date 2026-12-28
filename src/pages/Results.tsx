@@ -1,10 +1,10 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowClockwiseIcon, ArrowDownIcon, ArrowUpIcon, CaretRightIcon, CheckCircleIcon, ClockIcon,
+  ArrowClockwiseIcon, ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CaretRightIcon, CheckCircleIcon, ClockIcon,
   FileMagnifyingGlassIcon, FolderOpenIcon, InfoIcon, MagnifyingGlassIcon, SlidersHorizontalIcon,
-  SparkleIcon, TrashSimpleIcon, XIcon,
+  SparkleIcon, SquaresFourIcon, TrashSimpleIcon, XIcon,
 } from '@phosphor-icons/react';
-import { count, duration, formatSize, group, levels, location, parentOf, safety, sum, time } from '../shared/utils';
+import { count, duration, formatSize, group, inspectLimit, levels, location, parentOf, safety, sum, time } from '../shared/utils';
 import { Helper } from '../components/Cats';
 import { Empty, FileGlyph, Risk } from '../components/UI';
 
@@ -98,11 +98,13 @@ function FileTable({ rows, selectable, chosen, choose, toggleAll, actions, order
   </div>;
 }
 
-export function Results({ session, scope, actions, focus, onRescan }: {
-  session: Session; scope: () => void; actions: FileActions; focus?: Focus; onRescan: () => void;
+export function Results({ session, scope, actions, focus, onRescan, onMap, onBatch }: {
+  session: Session; scope: () => void; actions: FileActions; focus?: Focus; onRescan?: () => void; onMap?: () => void;
+  onBatch?: (offset: number) => void;
 }) {
-  const { items, mode, options } = session;
-  const large = mode === 'large';
+  const { items, mode, options, offset = 0 } = session;
+  const inspect = mode === 'inspect';
+  const large = mode !== 'quick';
   const [kind, setKind] = useState(focus?.kind || '');
   const [directory, setDirectory] = useState(focus?.directory);
   const lastPicked = useRef<string | null>(null);
@@ -195,18 +197,20 @@ export function Results({ session, scope, actions, focus, onRescan }: {
   return <div className="results">
     <header className="row between page-header">
       <div className="result-title row">
-        <Helper job={mode} />
+        <Helper job={inspect ? 'overview' : mode} />
         <div className="shrink">
-          <h1>{large ? '大文件分析' : '垃圾清理'}</h1>
+          <h1>{inspect ? '文件夹清单' : large ? '大文件分析' : '垃圾清理'}</h1>
           <p className="ellipsis" title={location(options)}>
             {session.cancelled && <strong className="warning">部分结果 · </strong>}
-            {session.reused > 0 && '增量 · '}{location(options)}{large && ' · ≥ ' + formatSize(options.minMB * 1048576)} · {time(session.time)} · {duration(session.elapsedMs)}
+            {session.reused > 0 && '增量 · '}{inspect && (options.deep ? '含子目录 · ' : '仅本层 · ')}{location(options)}
+            {mode === 'large' && ' · ≥ ' + formatSize(options.minMB * 1048576)} · {time(session.time)} · {duration(session.elapsedMs)}
           </p>
         </div>
       </div>
       <div className="row">
-        <button className="glass-button" onClick={scope}><SlidersHorizontalIcon />扫描范围</button>
-        <button className="primary" onClick={onRescan} title="两分钟内优先刷新变动目录，完整重扫可从扫描范围开始"><ArrowClockwiseIcon />刷新结果</button>
+        {inspect ? <button className="glass-button space-back" onClick={scope}><ArrowLeftIcon />返回地图</button> :
+          <button className="glass-button" onClick={scope}><SlidersHorizontalIcon />扫描范围</button>}
+        {onRescan && <button className="primary" onClick={onRescan} title={inspect ? '重新读取该文件夹' : '两分钟内优先刷新变动目录，完整重扫可从扫描范围开始'}><ArrowClockwiseIcon />刷新结果</button>}
       </div>
     </header>
 
@@ -220,7 +224,7 @@ export function Results({ session, scope, actions, focus, onRescan }: {
             <div className="popover" id={'stats-' + mode} popover="auto">
               <b>{session.engine === 'native' ? 'Windows 原生扫描' : '兼容扫描'}</b>
               <p>覆盖 {count(session.directories)} 个目录，{count(session.visited)} 个文件。{session.reused > 0 && `其中 ${count(session.reused)} 个目录复用了两分钟内的索引。`}{session.skipped > 0 && '有 ' + count(session.skipped) + ' 处无权限、路径变化或读取受限。'}</p>
-              <p>{large ? (options.deep || options.folder ? '已启用深度扫描。' : '扫描磁盘前 7 层目录。') : '只扫描已知的临时文件和缓存位置。'}受保护路径和链接会跳过。</p>
+              <p>{inspect ? (options.deep ? '本层及各级子目录。' : '仅当前层。') : large ? (options.deep || options.folder ? '已启用深度扫描。' : '扫描磁盘前 7 层目录。') : '只扫描已知的临时文件和缓存位置。'}受保护路径和链接会跳过。</p>
             </div>
           </div>
         </div>
@@ -240,6 +244,12 @@ export function Results({ session, scope, actions, focus, onRescan }: {
           </select>
         </div>
       </div>
+      {(!!offset || session.hasMore) && <div className="row file-batches">
+        <b>第 {offset / inspectLimit + 1} 批</b>
+        <small>{onBatch ? '筛选和勾选仅限本批。目录有变动时请刷新地图。' : '文件已变动，请返回地图重新统计。'}</small>
+        <button className="link push batch-prev" disabled={!onBatch || !offset} onClick={() => onBatch?.(offset - inspectLimit)}>上一批</button>
+        <button className="link batch-next" disabled={!onBatch || !session.hasMore} onClick={() => onBatch?.(offset + inspectLimit)}>下一批</button>
+      </div>}
       {directory && <button className="folder-filter" title={directory} onClick={() => { setDirectory(undefined); reset('all', ''); }}>
         <FolderOpenIcon /><span className="ellipsis">{directory}</span><XIcon /></button>}
       <nav className="filters row" aria-label="按清理建议筛选">
@@ -263,14 +273,16 @@ export function Results({ session, scope, actions, focus, onRescan }: {
         order={order} ascending={ascending} sort={sort} />
         : <Empty icon={items.length ? <FileMagnifyingGlassIcon /> : <CheckCircleIcon />}
           title={items.length ? '这个筛选条件下没有文件' : session.cancelled ? '扫描已停止' : '没有找到符合条件的文件'}
-          text={!items.length && large ? '换个目录或调整大小阈值，再看看。' : undefined}>
+          text={!items.length && mode === 'large' ? '换个目录或调整大小阈值，再看看。' : undefined}>
           {summary.counts.all > 0 ? <button className="link" onClick={() => reset('all')}>查看全部匹配项</button>
             : items.length ? <button className="link" onClick={() => { setQuery(''); setAge(0); setDirectory(undefined); reset('all', ''); }}>查看全部文件</button>
-            : <button className="link" onClick={scope}>更改范围</button>}</Empty>}
+            : <button className="link" onClick={scope}>{inspect ? '返回地图' : '更改范围'}</button>}</Empty>}
       <footer className="row between table-footer">
         <div className="shrink">
           <b>已选 {count(picked.length)} 项 · {formatSize(sum(picked))}</b>
-          <small>{picked.some(f => safety(f) === 'caution') ? '含需确认的文件，请仔细核对' : large ? '大文件不会自动勾选' : '仅默认勾选可清理项'}</small>
+          {onMap && !picked.length ? <button className="link" onClick={onMap} title="扫描同一范围内包括小文件在内的各级目录">
+            <SquaresFourIcon />按文件夹统计，包含小文件</button> :
+            <small>{picked.some(f => safety(f) === 'caution') ? '含需确认的文件，请仔细核对' : large ? '文件不会自动勾选' : '仅默认勾选可清理项'}</small>}
         </div>
         <div className="row tight">
           {large && <button className="secondary" disabled={!aiCandidates.length} title="按当前排序选择尚未分析的文件"

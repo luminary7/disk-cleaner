@@ -146,6 +146,14 @@ const samples = [
   },
 ];
 
+for (const file of [
+  'C:\\Users\\u\\.ssh\\id_ed25519', 'D:\\备份\\.gnupg\\private-keys-v1.d\\secret',
+  'C:\\Users\\u\\NTUSER.DAT', 'C:\\Users\\u\\AppData\\Local\\Microsoft\\Windows\\UsrClass.dat',
+  'C:\\Users\\u\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Login Data',
+  'C:\\Windows\\explorer.exe', 'D:\\工作目录\\.git\\HEAD',
+]) {
+  samples.push({ name: file, path: file, category: 'large-file', size: 1024, mtimeMs: old, expected: 'keep' });
+}
 for (const [file, expected] of [
   ['a.key', 'keep'], ['a.pem', 'keep'], ['a.db', 'keep'], ['a.docx', 'caution'],
   ['a.zip', 'caution'], ['a.gguf', 'caution'], ['a.jpg', 'caution'], ['a.bak', 'caution'],

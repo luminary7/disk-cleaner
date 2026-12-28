@@ -18,12 +18,13 @@ export function Progress({ task, scanning, cleaning, cancel }: {
   return <Dialog title={stopping ? '正在停止' : title}>
     <div className="progress stack">
       <div className="row">
-        {task === 'scan' ? <span className="scan-art"><Helper job={scanning?.mode || 'large'} /></span> :
+        {task === 'scan' ? <span className="scan-art"><Helper job={scanning?.mode === 'space' ? 'overview' : scanning?.mode === 'quick' ? 'quick' : 'large'} /></span> :
           <span className="tile pulse">{task === 'ai' ? <SparkleIcon /> :
             task === 'clean' ? <TrashSimpleIcon /> : <ArrowCounterClockwiseIcon />}</span>}
         <div className="shrink" aria-live="polite">
           {task === 'scan' && <><h3>{scanning?.reused ? '已覆盖' : '已检查'} {count(scanning?.visited || 0)} 个文件</h3>
-            <p>找到 {count(scanning?.matches || 0)} 项，共 {formatSize(scanning?.totalSize || 0)}</p></>}
+            <p>{scanning?.mode === 'space' ? '已统计 ' + count(scanning.directories) + ' 个目录' :
+              '找到 ' + count(scanning?.matches || 0) + ' 项'}，共 {formatSize(scanning?.totalSize || 0)}</p></>}
           {task === 'clean' && <><h3>{cleaning ? cleaning.current + ' / ' + cleaning.total : '正在复核文件'}</h3>
             <p className="ellipsis">{cleaning?.currentItem}</p></>}
           {task === 'restore' && <p>正在核对原始位置和文件大小，请稍候。</p>}

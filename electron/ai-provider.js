@@ -51,4 +51,27 @@ async function analyze(config, items, signal) {
   });
 }
 
-module.exports = { ask, analyze };
+// 地图分析按目录和类型提供摘要，不发送文件名，也不接受模型指定路径或文件编号。
+async function suggestCleanup(config, groups, signal) {
+  const data = groups.map(({ path, kind, count, size, newest }, id) => ({
+    id, directory: path.replace(/^[A-Z]:\\Users\\[^\\]+/i, '%USERPROFILE%'),
+    kind, count, bytes: size, latestModified: newest > 0 ? new Date(newest).toISOString() : null,
+  }));
+  const prompt = '逐组判断是否值得用户核对后回收。只对有依据可再生成的旧缓存、临时文件、过期日志等建议清理。' +
+    '个人文档、照片、项目、配置、重要应用数据、近期修改或无法确定的组一律不建议清理。压缩包和安装包可能是唯一备份。不得因占用大就推荐。' +
+    '每组用一句中文说明依据、风险或操作前提，不得断言已验证内容。按输入编号返回纯 JSON，' +
+    '格式 {"results":[{"id":0,"recommend":true,"reason":"原因"}]}，recommend 必须是布尔值。\n';
+  const reply = await ask(config, [{ role: 'user', content: prompt + JSON.stringify(data) }], 400 + groups.length * 160, signal);
+  let results;
+  try { results = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0]).results; } catch { /* 统一校验响应 */ }
+  if (!Array.isArray(results) || results.length !== data.length) throw new Error('AI 返回的分组数量不符，请重试');
+  return data.map(({ id }) => {
+    const row = results.find(entry => entry?.id === id);
+    if (typeof row?.recommend !== 'boolean' || typeof row.reason !== 'string' || !row.reason.trim()) {
+      throw new Error('AI 返回的分组建议无效，请重试');
+    }
+    return { recommend: row.recommend, reason: row.reason.trim() };
+  });
+}
+
+module.exports = { ask, analyze, suggestCleanup };

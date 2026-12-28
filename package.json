@@ -1,6 +1,6 @@
 {
 	"name": "no-red-disk",
-	"version": "2.1.1",
+	"version": "2.2.0",
 	"description": "我的磁盘怎么红红的，是要谈恋爱了吗",
 	"main": "electron/main.js",
 	"scripts": {
@@ -16,7 +16,7 @@
 		"publish:github:dry": "npm run electron:build",
 		"publish:oss": "node scripts/publish-oss.mjs",
 		"typecheck": "tsc --noEmit",
-		"test": "npm run verify:rules && node --test scripts/verify-v2.js",
+		"test": "npm run verify:rules && node --test scripts/verify-v2.js scripts/verify-space.js scripts/verify-candidates.js scripts/verify-space-ai.js",
 		"build:native": "node-gyp rebuild --directory native --arch=x64"
 	},
 	"build": {
@@ -24,7 +24,7 @@
 		"productName": "我的磁盘怎么红红的，是要谈恋爱了吗",
 		"electronDist": "node_modules/electron/dist",
 		"directories": {
-			"output": "release/v2.1.1"
+			"output": "release/v2.2.0"
 		},
 		"files": [
 			"dist/**/*",

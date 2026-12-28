@@ -38,7 +38,7 @@ export default function About({ info, status, go, notify }: {
       <div className="row">
         <div className="about-art"><CatScene /></div>
         <div><h2>我的磁盘怎么红红的，是要谈恋爱了吗</h2>
-          <p>磁盘红红 · v{info?.version || '2.1.1'} · MIT</p>
+          <p>磁盘红红 · v{info?.version || '2.2.0'} · MIT</p>
           <button className="link" onClick={() => setEgg(true)}><HeartIcon weight="fill" />不可以点我哦</button>
         </div>
       </div>
